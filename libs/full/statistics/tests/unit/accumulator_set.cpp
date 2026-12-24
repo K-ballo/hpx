@@ -70,12 +70,58 @@ void test_integral_samples()
     HPX_TEST_EQ(max.result(), 0u);
 }
 
+void test_rolling_window()
+{
+    namespace tag = hpx::util::tag;
+
+    hpx::util::accumulator_set<double, tag::rolling_mean> mean(
+        tag::rolling_window::window_size = 3);
+    hpx::util::accumulator_set<double, tag::rolling_variance> variance(
+        tag::rolling_window::window_size = 3);
+
+    HPX_TEST_EQ(mean.result(), 0.0);
+    HPX_TEST_EQ(variance.result(), 0.0);
+
+    double const samples[] = {5., 7., 3., 9., 9., 9., -3., 0.};
+    double const means[] = {5., 6., 5., 19. / 3, 7., 9., 5., 2.};
+    double const variances[] = {0., 2., 4., 28. / 3, 12., 0., 48., 39.};
+
+    for (std::size_t i = 0; i != std::size(samples); ++i)
+    {
+        mean(samples[i]);
+        variance(samples[i]);
+
+        HPX_TEST_LT(std::abs(mean.result() - means[i]), 1e-12);
+        HPX_TEST_LT(std::abs(variance.result() - variances[i]), 1e-12);
+    }
+}
+
+void test_empty_rolling_window()
+{
+    namespace tag = hpx::util::tag;
+
+    hpx::util::accumulator_set<double, tag::rolling_mean> mean(
+        tag::rolling_window::window_size = 0);
+    hpx::util::accumulator_set<double, tag::rolling_variance> variance(
+        tag::rolling_window::window_size = 0);
+
+    mean(1.);
+    mean(2.);
+    variance(1.);
+    variance(2.);
+
+    HPX_TEST_EQ(mean.result(), 0.0);
+    HPX_TEST_EQ(variance.result(), 0.0);
+}
+
 int main()
 {
     test_no_samples();
     test_one_sample();
     test_samples();
     test_integral_samples();
+    test_rolling_window();
+    test_empty_rolling_window();
 
     return hpx::util::report_errors();
 }
