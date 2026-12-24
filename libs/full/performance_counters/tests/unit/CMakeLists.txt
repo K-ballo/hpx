@@ -6,6 +6,7 @@
 
 set(tests
     all_counters
+    arithmetics_counters
     counter_raw_values
     path_elements
     pool_thread_counter_index
@@ -13,6 +14,7 @@ set(tests
     scheduler_tuning_counters
     scheduler_tuning_settings_pools
     stack_counters
+    statistics_counters
     statistics_parameters
 )
 
