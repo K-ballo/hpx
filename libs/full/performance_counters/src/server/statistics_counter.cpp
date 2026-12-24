@@ -20,8 +20,6 @@
 #include <hpx/performance_counters/server/statistics_counter.hpp>
 
 #include <boost/accumulators/accumulators.hpp>
-#include <boost/accumulators/statistics/rolling_mean.hpp>
-#include <boost/accumulators/statistics/rolling_variance.hpp>
 #include <boost/accumulators/statistics/stats.hpp>
 
 #if defined(HPX_MSVC)
@@ -153,14 +151,12 @@ namespace hpx::performance_counters::server {
         struct counter_type_from_statistic<hpx::util::tag::rolling_mean>
           : counter_type_from_statistic_base
         {
-            using aggregating_tag = boost::accumulators::tag::rolling_mean;
+            using aggregating_tag = hpx::util::tag::rolling_mean;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t parameter2)
-              : accum_(boost::accumulators::tag::rolling_window::window_size =
-                           parameter2)
+              : accum_(hpx::util::tag::rolling_window::window_size = parameter2)
             {
                 if (parameter2 == 0)
                 {
@@ -172,7 +168,7 @@ namespace hpx::performance_counters::server {
 
             double get_value() override
             {
-                return boost::accumulators::rolling_mean(accum_);
+                return accum_.result();
             }
 
             void add_value(double value) override
@@ -193,14 +189,12 @@ namespace hpx::performance_counters::server {
         struct counter_type_from_statistic<hpx::util::tag::rolling_variance>
           : counter_type_from_statistic_base
         {
-            using aggregating_tag = boost::accumulators::tag::rolling_variance;
+            using aggregating_tag = hpx::util::tag::rolling_variance;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t parameter2)
-              : accum_(boost::accumulators::tag::rolling_window::window_size =
-                           parameter2)
+              : accum_(hpx::util::tag::rolling_window::window_size = parameter2)
             {
                 if (parameter2 == 0)
                 {
@@ -212,7 +206,7 @@ namespace hpx::performance_counters::server {
 
             double get_value() override
             {
-                return sqrt(boost::accumulators::rolling_variance(accum_));
+                return sqrt(accum_.result());
             }
 
             void add_value(double value) override
