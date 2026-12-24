@@ -114,6 +114,28 @@ void test_empty_rolling_window()
     HPX_TEST_EQ(variance.result(), 0.0);
 }
 
+void test_median()
+{
+    namespace tag = hpx::util::tag;
+
+    // up to two samples there is no estimate yet, then it is the third sample
+    // until the five markers are initialized
+    HPX_TEST_EQ(evaluate<tag::median>({}), 0.0);
+    HPX_TEST_EQ(evaluate<tag::median>({9.}), 0.0);
+    HPX_TEST_EQ(evaluate<tag::median>({9., 1.}), 0.0);
+    HPX_TEST_EQ(evaluate<tag::median>({9., 1., 5.}), 5.0);
+    HPX_TEST_EQ(evaluate<tag::median>({9., 1., 7., 2.}), 7.0);
+    HPX_TEST_EQ(evaluate<tag::median>({9., 1., 7., 2., 3.}), 3.0);
+
+    // the example of the paper describing the algorithm
+    HPX_TEST_LT(
+        std::abs(evaluate<tag::median>({0.02, 0.15, 0.74, 3.39, 0.83, 22.37,
+                     10.15, 15.43, 38.62, 15.92, 34.60, 10.28, 1.47, 0.40, 0.05,
+                     11.39, 0.27, 0.42, 0.09, 11.37}) -
+            4.44063),
+        1e-5);
+}
+
 int main()
 {
     test_no_samples();
@@ -122,6 +144,7 @@ int main()
     test_integral_samples();
     test_rolling_window();
     test_empty_rolling_window();
+    test_median();
 
     return hpx::util::report_errors();
 }

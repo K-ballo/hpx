@@ -17,10 +17,6 @@
 #include <hpx/performance_counters/performance_counter.hpp>
 #include <hpx/performance_counters/server/arithmetics_counter_extended.hpp>
 
-#include <boost/accumulators/accumulators.hpp>
-#include <boost/accumulators/statistics/median.hpp>
-#include <boost/accumulators/statistics/stats.hpp>
-
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -54,32 +50,6 @@ namespace hpx::performance_counters::server {
         }
     }
 
-    namespace detail {
-
-        template <typename Statistic>
-        struct statistic_accumulator
-        {
-            using type = hpx::util::accumulator_set<double, Statistic>;
-
-            static double get_value(type const& accum)
-            {
-                return static_cast<double>(accum.result());
-            }
-        };
-
-        template <>
-        struct statistic_accumulator<hpx::util::tag::median>
-        {
-            using type = boost::accumulators::accumulator_set<double,
-                boost::accumulators::stats<boost::accumulators::tag::median>>;
-
-            static double get_value(type const& accum)
-            {
-                return boost::accumulators::median(accum);
-            }
-        };
-    }    // namespace detail
-
     template <typename Statistic>
     hpx::performance_counters::counter_value
     arithmetics_counter_extended<Statistic>::get_counter_value(bool /* reset */)
@@ -88,14 +58,12 @@ namespace hpx::performance_counters::server {
             counters_.get_counter_values(hpx::launch::sync);
 
         // apply arithmetic Statistic
-        using statistic = detail::statistic_accumulator<Statistic>;
-
-        typename statistic::type accum;
+        hpx::util::accumulator_set<double, Statistic> accum;
         for (counter_value const& base_value : base_values)
         {
             accum(base_value.get_value<double>());
         }
-        double value = statistic::get_value(accum);
+        double value = static_cast<double>(accum.result());
 
         if (base_values[0].scale_inverse_ &&
             static_cast<double>(base_values[0].scaling_) != 1.0)    //-V550
