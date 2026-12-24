@@ -11,19 +11,10 @@
 
 #include <hpx/program_options.hpp>
 
-#include <boost/phoenix.hpp>
-#include <boost/spirit/include/qi_action.hpp>
-#include <boost/spirit/include/qi_auxiliary.hpp>
-#include <boost/spirit/include/qi_char.hpp>
-#include <boost/spirit/include/qi_numeric.hpp>
-#include <boost/spirit/include/qi_operator.hpp>
-#include <boost/spirit/include/qi_parse.hpp>
-#include <boost/spirit/include/qi_string.hpp>
-#include <boost/spirit/include/support_istream_iterator.hpp>
-
 #include <cstddef>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -57,8 +48,16 @@ namespace jacobi_smp {
     }
 }    // namespace jacobi_smp
 
-namespace qi = boost::spirit::qi;
-namespace phx = boost::phoenix;
+// read the next value, skipping white space and '%' comment lines
+template <typename T>
+bool read_value(std::istream& in, T& value)
+{
+    while (in >> std::ws && in.peek() == '%')
+    {
+        in.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+    }
+    return static_cast<bool>(in >> value);
+}
 
 void init(
     jacobi_smp::crs_matrix<double>& M, std::size_t dim, std::size_t non_zeros)
@@ -97,26 +96,29 @@ int hpx_main(variables_map& vm)
 
         {
             std::ifstream file(matrix.c_str());
-            file.unsetf(std::ios_base::skipws);
-            typedef boost::spirit::istream_iterator iterator;
-            iterator begin(file);
-            iterator end;
-
             std::size_t current_row = 0;
             std::size_t non_zero_row = 0;
             std::size_t dim = 0;
             std::size_t non_zero_entries = 0;
 
-            qi::phrase_parse(begin, end,
-                (qi::int_[phx::ref(dim) = qi::_1] >> qi::int_ >>
-                    qi::int_[phx::ref(non_zero_entries) = qi::_1])[phx::bind(
-                    init, phx::ref(A), dim, non_zero_entries)] >>
-                    *(    // entry
-                        (qi::int_ >> qi::int_ >> qi::double_)[phx::bind(
-                            add_entry, phx::ref(A), phx::ref(current_row),
-                            phx::ref(non_zero_row), qi::_1, qi::_2, qi::_3)]),
-                qi::space |
-                    (qi::lit("%") >> *(!qi::eol >> qi::char_) >> qi::eol));
+            // header: rows, columns, number of non zero entries
+            int rows = 0, columns = 0, non_zeros = 0;
+            if (read_value(file, rows) && read_value(file, columns) &&
+                read_value(file, non_zeros))
+            {
+                dim = rows;
+                non_zero_entries = non_zeros;
+                init(A, dim, non_zero_entries);
+
+                // entries: column, row, value
+                int j = 0, i = 0;
+                double v = 0.0;
+                while (read_value(file, j) && read_value(file, i) &&
+                    read_value(file, v))
+                {
+                    add_entry(A, current_row, non_zero_row, j, i, v);
+                }
+            }
 
             if (dim == 0)
             {
@@ -135,11 +137,10 @@ int hpx_main(variables_map& vm)
         {
             std::string vector = vm["vector"].as<std::string>();
             std::ifstream file(vector.c_str());
-            file.unsetf(std::ios_base::skipws);
-            typedef boost::spirit::istream_iterator iterator;
-            iterator begin(file);
-            iterator end;
-            qi::phrase_parse(begin, end, *qi::double_, qi::ascii::space, b);
+            for (double v = 0.0; file >> v; /**/)
+            {
+                b.push_back(v);
+            }
         }
         else
         {
