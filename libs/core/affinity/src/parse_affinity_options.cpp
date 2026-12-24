@@ -14,30 +14,16 @@
 
 #include <hwloc.h>
 
-#include <boost/fusion/include/adapt_struct.hpp>
-#include <boost/fusion/include/std_pair.hpp>
-#include <boost/spirit/home/x3/auxiliary.hpp>
-#include <boost/spirit/home/x3/char.hpp>
-#include <boost/spirit/home/x3/core.hpp>
-#include <boost/spirit/home/x3/nonterminal.hpp>
-#include <boost/spirit/home/x3/numeric.hpp>
-#include <boost/spirit/home/x3/operator.hpp>
-#include <boost/spirit/home/x3/string.hpp>
-
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <variant>
 #include <vector>
-
-///////////////////////////////////////////////////////////////////////////////
-// clang-format off
-BOOST_FUSION_ADAPT_STRUCT(
-    hpx::threads::detail::spec_type,
-    type_,
-    index_bounds_
-)
-// clang-format on
 
 namespace {
 
@@ -81,70 +67,168 @@ namespace {
     //        core
     //        pu
     //
-    namespace x3 = boost::spirit::x3;
+    //    Keywords may be abbreviated to any non-empty prefix. All parse
+    //    functions consume the matched part of the input.
+    //
     using namespace hpx::threads::detail;
 
-    x3::rule<class mappings, mappings_type> mappings = "mappings";
-    x3::rule<class distribution, distribution_type> distribution =
-        "distribution";
-    x3::rule<class mapping, full_mapping_type> mapping = "mapping";
-    x3::rule<class thread_spec, spec_type> thread_spec = "thread_spec";
-    x3::rule<class pu_specs, mapping_type> pu_specs = "pu_specs";
-    x3::rule<class socket_spec, spec_type> socket_spec = "socket_spec";
-    x3::rule<class core_spec, spec_type> core_spec = "core_spec";
-    x3::rule<class pu_spec, spec_type> pu_spec = "pu_spec";
-    x3::rule<class specs, bounds_type> specs = "specs";
-    x3::rule<class spec, bounds_type> spec = "spec";
+    bool parse_char(std::string_view& input, char c)
+    {
+        if (!input.starts_with(c))
+            return false;
 
-    auto mappings_def = distribution | (mapping % ';');
+        input.remove_prefix(1);
+        return true;
+    }
 
-    auto mapping_def = thread_spec >> '=' >> pu_specs;
+    bool parse_keyword(std::string_view& input, std::string_view keyword)
+    {
+        auto first = input.begin();
+        if (!partial_string_parse(keyword, first, input.end()))
+            return false;
 
-    // clang-format off
-    auto distribution_def =
-            partlit("compact", distribution_type::compact)
-        |   partlit("scatter", distribution_type::scatter)
-        |   partlit("balanced", distribution_type::balanced)
-        |   partlit("numa-balanced", distribution_type::numa_balanced)
-        ;
+        input.remove_prefix(static_cast<std::size_t>(first - input.begin()));
+        return true;
+    }
 
-    auto thread_spec_def =
-            partlit("thread", spec_type::type::thread) >> ':' >>  specs
-        ;
+    template <typename T>
+    bool parse_number(std::string_view& input, bounds_type& bounds)
+    {
+        T value = 0;
+        auto const [ptr, ec] =
+            std::from_chars(input.data(), input.data() + input.size(), value);
+        if (ec != std::errc())
+            return false;
 
-    auto pu_specs_def =
-            (socket_spec >> core_spec >> pu_spec)
-//        |   ('~' >> pu_spec)
-        ;
+        bounds.push_back(value);
+        input.remove_prefix(static_cast<std::size_t>(ptr - input.data()));
+        return true;
+    }
 
-    auto socket_spec_def =
-            (partlit("socket", spec_type::type::socket) >> ':' >> specs)
-        |   (partlit("numanode", spec_type::type::numanode) >> ':' >> specs)
-        |   x3::attr(spec_type(spec_type::type::unknown))
-        ;
+    // the upper bound may have an explicit sign
+    void parse_upper_bound(std::string_view& input, bounds_type& bounds)
+    {
+        std::string_view rest = input;
+        if (parse_char(rest, '+') && rest.starts_with('-'))
+            return;
 
-    auto core_spec_def =
-           (-x3::lit('.')
-                >> partlit("core", spec_type::type::core) >> ':' >> specs)
-        |   x3::attr(spec_type(spec_type::type::unknown))
-        ;
+        if (parse_number<int>(rest, bounds))
+            input = rest;
+    }
 
-    auto pu_spec_def =
-           (-x3::lit('.') >> partlit("pu", spec_type::type::pu) >> ':' >> specs)
-        |   x3::attr(spec_type(spec_type::type::unknown))
-        ;
+    bool parse_spec(std::string_view& input, bounds_type& bounds)
+    {
+        if (parse_number<unsigned int>(input, bounds))
+        {
+            parse_upper_bound(input, bounds);
+            return true;
+        }
 
-    auto specs_def = spec % ',';
+        if (parse_keyword(input, "all"))
+        {
+            bounds.push_back(spec_type::all_entities());
+            return true;
+        }
+        return false;
+    }
 
-    auto spec_def =
-            (x3::uint_ >> -(x3::int_))
-        |   partlit("all", bounds_type{spec_type::all_entities()})
-        ;
-    // clang-format on
+    bool parse_specs(std::string_view& input, bounds_type& bounds)
+    {
+        if (!parse_spec(input, bounds))
+            return false;
 
-    BOOST_SPIRIT_DEFINE(mappings, distribution, mapping, thread_spec, pu_specs,
-        socket_spec, core_spec, pu_spec, specs, spec)
+        for (auto rest = input;
+            parse_char(rest, ',') && parse_spec(rest, bounds); input = rest)
+        {
+        }
+        return true;
+    }
 
+    // keyword ':' specs, the input and result are unchanged if this fails
+    bool parse_resource(std::string_view& input, std::string_view keyword,
+        spec_type::type type, spec_type& result)
+    {
+        std::string_view rest = input;
+        bounds_type bounds;
+        if (!parse_keyword(rest, keyword) || !parse_char(rest, ':') ||
+            !parse_specs(rest, bounds))
+        {
+            return false;
+        }
+
+        result.type_ = type;
+        result.index_bounds_ = std::move(bounds);
+        input = rest;
+        return true;
+    }
+
+    // like parse_resource, optionally preceded by a '.'
+    void parse_subresource(std::string_view& input, std::string_view keyword,
+        spec_type::type type, spec_type& result)
+    {
+        std::string_view rest = input;
+        parse_char(rest, '.');
+        if (parse_resource(rest, keyword, type, result))
+            input = rest;
+    }
+
+    bool parse_mapping(std::string_view& input, full_mapping_type& result)
+    {
+        std::string_view rest = input;
+        spec_type thread;
+        if (!parse_resource(rest, "thread", spec_type::type::thread, thread) ||
+            !parse_char(rest, '='))
+        {
+            return false;
+        }
+
+        // the type of missing elements stays unknown
+        mapping_type pus(3);
+        if (!parse_resource(rest, "socket", spec_type::type::socket, pus[0]))
+        {
+            parse_resource(rest, "numanode", spec_type::type::numanode, pus[0]);
+        }
+        parse_subresource(rest, "core", spec_type::type::core, pus[1]);
+        parse_subresource(rest, "pu", spec_type::type::pu, pus[2]);
+
+        result = full_mapping_type(std::move(thread), std::move(pus));
+        input = rest;
+        return true;
+    }
+
+    // returns whether all of the input was parsed
+    bool parse_all(std::string_view input, mappings_type& mappings)
+    {
+        constexpr std::pair<std::string_view, distribution_type>
+            distributions[] = {{"compact", distribution_type::compact},
+                {"scatter", distribution_type::scatter},
+                {"balanced", distribution_type::balanced},
+                {"numa-balanced", distribution_type::numa_balanced}};
+
+        for (auto const& [keyword, distribution] : distributions)
+        {
+            if (parse_keyword(input, keyword))
+            {
+                mappings = distribution;
+                return input.empty();
+            }
+        }
+
+        full_mapping_type mapping;
+        if (!parse_mapping(input, mapping))
+            return false;
+
+        mappings_spec_type result;
+        result.push_back(mapping);
+        for (auto rest = input;
+            parse_char(rest, ';') && parse_mapping(rest, mapping); input = rest)
+        {
+            result.push_back(mapping);
+        }
+
+        mappings = std::move(result);
+        return input.empty();
+    }
 }    // namespace
 
 namespace hpx::threads::detail {
@@ -159,18 +243,11 @@ namespace hpx::threads::detail {
         return type_names[static_cast<int>(t)];
     }
 
-    template <typename Iterator>
-    inline bool parse(Iterator& begin, Iterator end, mappings_type& m)
-    {
-        return x3::parse(begin, end, mappings, m);
-    }
-
     ///////////////////////////////////////////////////////////////////////////
     void parse_mappings(
         std::string const& spec, mappings_type& mappings, error_code& ec)
     {
-        if (auto begin = spec.begin();
-            !detail::parse(begin, spec.end(), mappings) || begin != spec.end())
+        if (!parse_all(spec, mappings))
         {
             HPX_THROWS_IF(ec, hpx::error::bad_parameter,
                 "parse_affinity_options",
@@ -1200,16 +1277,16 @@ namespace hpx::threads {
         // been initialized yet
         threads::topology const& t = threads::create_topology();
 
-        if (mappings.which() == 0)
+        if (mappings.index() == 0)
         {
             detail::decode_distribution(
-                boost::get<detail::distribution_type>(mappings), t, affinities,
+                std::get<detail::distribution_type>(mappings), t, affinities,
                 used_cores, max_cores, num_threads, num_pus, use_process_mask,
                 ec);
             if (ec)
                 return;
         }
-        else if (mappings.which() == 1)
+        else if (mappings.index() == 1)
         {
             if (use_process_mask)
             {
@@ -1219,7 +1296,7 @@ namespace hpx::threads {
                     "bindings");
             }
             detail::mappings_spec_type mappings_specs(
-                boost::get<detail::mappings_spec_type>(mappings));
+                std::get<detail::mappings_spec_type>(mappings));
 
             affinities.clear();
             for (detail::full_mapping_type& m : mappings_specs)

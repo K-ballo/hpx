@@ -12,14 +12,13 @@
 #include <hpx/assert.hpp>
 #include <hpx/modules/errors.hpp>
 
-#include <boost/variant.hpp>
-
 #include <cstddef>
 #include <cstdint>
 #if defined(HPX_HAVE_TEXTUAL_STD_INCLUDES)
 #include <limits>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 #endif
 
@@ -96,7 +95,7 @@ namespace hpx::threads::detail {
     using mapping_type = std::vector<spec_type>;
     using full_mapping_type = std::pair<spec_type, mapping_type>;
     using mappings_spec_type = std::vector<full_mapping_type>;
-    using mappings_type = boost::variant<distribution_type, mappings_spec_type>;
+    using mappings_type = std::variant<distribution_type, mappings_spec_type>;
 
     HPX_CORE_EXPORT bounds_type extract_bounds(
         spec_type const& m, std::size_t default_last, error_code& ec);
