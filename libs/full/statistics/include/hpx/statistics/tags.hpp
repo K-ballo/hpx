@@ -35,6 +35,21 @@ namespace hpx::util::tag {
     HPX_CXX_EXPORT struct count
     {
     };
+    HPX_CXX_EXPORT struct histogram
+    {
+        struct num_bins_name
+        {
+        };
+        struct min_range_name
+        {
+        };
+        struct max_range_name
+        {
+        };
+        static constexpr hpx::util::detail::keyword<num_bins_name> num_bins{};
+        static constexpr hpx::util::detail::keyword<min_range_name> min_range{};
+        static constexpr hpx::util::detail::keyword<max_range_name> max_range{};
+    };
     HPX_CXX_EXPORT struct max
     {
     };
@@ -47,7 +62,13 @@ namespace hpx::util::tag {
     HPX_CXX_EXPORT struct min
     {
     };
+    HPX_CXX_EXPORT struct rolling_max
+    {
+    };
     HPX_CXX_EXPORT struct rolling_mean
+    {
+    };
+    HPX_CXX_EXPORT struct rolling_min
     {
     };
     HPX_CXX_EXPORT struct rolling_variance

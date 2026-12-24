@@ -8,8 +8,6 @@
 #include <hpx/modules/statistics.hpp>
 #include <hpx/modules/testing.hpp>
 
-#include <boost/accumulators/accumulators.hpp>
-
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -40,8 +38,8 @@ void test_histogram(std::vector<std::pair<double, double>> const& actual,
 
 void test_floating_point_samples()
 {
-    using accumulator_type = boost::accumulators::accumulator_set<double,
-        boost::accumulators::features<hpx::util::tag::histogram>>;
+    using accumulator_type =
+        hpx::util::accumulator_set<double, hpx::util::tag::histogram>;
 
     // as used by the parcel coalescing plugin: all parameters are doubles
     accumulator_type acc(hpx::util::tag::histogram::num_bins = 4.0,
@@ -73,8 +71,8 @@ void test_floating_point_samples()
 
 void test_integral_samples()
 {
-    using accumulator_type = boost::accumulators::accumulator_set<std::uint64_t,
-        boost::accumulators::features<hpx::util::tag::histogram>>;
+    using accumulator_type =
+        hpx::util::accumulator_set<std::uint64_t, hpx::util::tag::histogram>;
 
     // the arguments may be passed in any order, and the size of a bin does
     // not have to be integral
@@ -93,10 +91,23 @@ void test_integral_samples()
             {27.5, 1. / 6}, {30.0, 1. / 6}});
 }
 
+void test_parameter_names()
+{
+    hpx::util::accumulator_set<double, hpx::util::tag::histogram> acc(
+        hpx::util::histogram_min_range = 0.0,
+        hpx::util::histogram_max_range = 2.0,
+        hpx::util::histogram_num_bins = 2);
+    acc(1.5);
+
+    test_histogram(
+        bins(acc), {{-1.0, 0.0}, {0.0, 0.0}, {1.0, 1.0}, {2.0, 0.0}});
+}
+
 int main()
 {
     test_floating_point_samples();
     test_integral_samples();
+    test_parameter_names();
 
     return hpx::util::report_errors();
 }

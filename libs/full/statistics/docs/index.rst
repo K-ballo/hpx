@@ -11,8 +11,11 @@
 statistics
 ==========
 
-This module provide some statistics utilities like rolling min/max and
-histogram.
+This module provides ``hpx::util::accumulator_set``, which computes a statistic
+over a sequence of samples. The statistic is named by a tag from
+``hpx::util::tag``: ``count``, ``min``, ``max``, ``mean``, ``variance``,
+``median``, ``histogram``, and ``rolling_mean``, ``rolling_variance``,
+``rolling_min`` and ``rolling_max`` over a window of the most recent samples.
 
 See the :ref:`API reference <modules_statistics_api>` of the module for more
 details.

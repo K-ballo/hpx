@@ -12,17 +12,13 @@
 #include <hpx/modules/functional.hpp>
 #include <hpx/modules/runtime_components.hpp>
 #include <hpx/modules/runtime_local.hpp>
+#include <hpx/modules/statistics.hpp>
 #include <hpx/modules/thread_support.hpp>
 
 #include <hpx/performance_counters/counter_creators.hpp>
 #include <hpx/performance_counters/counters.hpp>
 #include <hpx/performance_counters/performance_counter.hpp>
 #include <hpx/performance_counters/server/statistics_counter.hpp>
-
-#include <boost/accumulators/accumulators.hpp>
-#include <boost/accumulators/statistics/stats.hpp>
-
-#include <hpx/modules/statistics.hpp>
 
 #include <charconv>
 #include <cstddef>
@@ -270,12 +266,10 @@ namespace hpx::performance_counters::server {
         {
             using aggregating_tag = hpx::util::tag::rolling_min;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t parameter2)
-              : accum_(boost::accumulators::tag::rolling_window::window_size =
-                           parameter2)
+              : accum_(hpx::util::tag::rolling_window::window_size = parameter2)
             {
                 if (parameter2 == 0)
                 {
@@ -310,12 +304,10 @@ namespace hpx::performance_counters::server {
         {
             using aggregating_tag = hpx::util::tag::rolling_max;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t parameter2)
-              : accum_(boost::accumulators::tag::rolling_window::window_size =
-                           parameter2)
+              : accum_(hpx::util::tag::rolling_window::window_size = parameter2)
             {
                 if (parameter2 == 0)
                 {

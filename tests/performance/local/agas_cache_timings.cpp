@@ -20,7 +20,6 @@
 #include <hpx/modules/testing.hpp>
 
 #include <hpx/modules/program_options.hpp>
-#include <boost/accumulators/accumulators.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -130,8 +129,7 @@ void calculate_histogram(
 {
     auto minmax = std::minmax_element(timings.begin(), timings.end());
 
-    typedef boost::accumulators::accumulator_set<std::uint64_t,
-        boost::accumulators::features<hpx::util::tag::histogram>>
+    typedef hpx::util::accumulator_set<std::uint64_t, hpx::util::tag::histogram>
         histogram_collector_type;
 
     histogram_collector_type hist(hpx::util::tag::histogram::num_bins = 20,
