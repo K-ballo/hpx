@@ -67,6 +67,16 @@ namespace hpx::util {
                 return samples_.size();
             }
 
+            // call f for each sample, the oldest one first
+            template <typename F>
+            void for_each(F&& f) const
+            {
+                for (std::size_t i = oldest_; i != samples_.size(); ++i)
+                    f(samples_[i]);
+                for (std::size_t i = 0; i != oldest_; ++i)
+                    f(samples_[i]);
+            }
+
         private:
             std::vector<Sample> samples_;
             std::size_t size_;

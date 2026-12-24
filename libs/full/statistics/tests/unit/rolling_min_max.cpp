@@ -5,26 +5,21 @@
 //  file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 
 #include <hpx/config.hpp>
+#include <hpx/modules/statistics.hpp>
 #include <hpx/modules/testing.hpp>
 
-#include <boost/accumulators/accumulators.hpp>
-#include <boost/accumulators/statistics/rolling_mean.hpp>
-#include <boost/accumulators/statistics/stats.hpp>
-
-#include <hpx/modules/statistics.hpp>
-
 #include <cstddef>
+#include <iterator>
 #include <limits>
 
 template <typename Statistic>
-using accumulator_type = boost::accumulators::accumulator_set<double,
-    boost::accumulators::stats<Statistic>>;
+using accumulator_type = hpx::util::accumulator_set<double, Statistic>;
 
 template <typename Statistic>
 accumulator_type<Statistic> make_accumulator(std::size_t window_size)
 {
     return accumulator_type<Statistic>(
-        boost::accumulators::tag::rolling_window::window_size = window_size);
+        hpx::util::tag::rolling_window::window_size = window_size);
 }
 
 int main()
