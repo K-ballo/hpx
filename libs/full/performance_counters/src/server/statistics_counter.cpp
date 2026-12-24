@@ -22,15 +22,6 @@
 #include <boost/accumulators/accumulators.hpp>
 #include <boost/accumulators/statistics/stats.hpp>
 
-#if defined(HPX_MSVC)
-#pragma warning(push)
-#pragma warning(disable : 4244)
-#endif
-#include <boost/accumulators/statistics/median.hpp>
-#if defined(HPX_MSVC)
-#pragma warning(pop)
-#endif
-
 #include <hpx/modules/statistics.hpp>
 
 #include <boost/spirit/home/x3/char.hpp>
@@ -118,19 +109,15 @@ namespace hpx::performance_counters::server {
         struct counter_type_from_statistic<hpx::util::tag::median>
           : counter_type_from_statistic_base
         {
-            using aggregating_tag = boost::accumulators::tag::median;
-            using aggregating_type_tag =
-                boost::accumulators::with_p_square_quantile;
+            using aggregating_tag = hpx::util::tag::median;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag(
-                        aggregating_type_tag)>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t /*parameter2*/) {}
 
             double get_value() override
             {
-                return boost::accumulators::median(accum_);
+                return accum_.result();
             }
 
             void add_value(double value) override
