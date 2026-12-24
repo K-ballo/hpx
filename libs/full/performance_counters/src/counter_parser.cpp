@@ -10,27 +10,12 @@
 #include <hpx/performance_counters/counter_parser.hpp>
 #include <hpx/performance_counters/counters.hpp>
 
-#include <boost/fusion/include/adapt_struct.hpp>
-
-#include <boost/spirit/home/x3/auxiliary.hpp>
-#include <boost/spirit/home/x3/char.hpp>
-#include <boost/spirit/home/x3/core.hpp>
-#include <boost/spirit/home/x3/directive.hpp>
-#include <boost/spirit/home/x3/nonterminal.hpp>
-#include <boost/spirit/home/x3/numeric.hpp>
-#include <boost/spirit/home/x3/operator.hpp>
-#include <boost/spirit/home/x3/string.hpp>
-
+#include <charconv>
+#include <cstddef>
 #include <string>
-
-BOOST_FUSION_ADAPT_STRUCT(
-    hpx::performance_counters::instance_name, name_, index_, basename_)
-
-BOOST_FUSION_ADAPT_STRUCT(
-    hpx::performance_counters::instance_elements, parent_, child_, subchild_)
-
-BOOST_FUSION_ADAPT_STRUCT(hpx::performance_counters::path_elements, object_,
-    instance_, counter_, parameters_)
+#include <string_view>
+#include <system_error>
+#include <utility>
 
 namespace {
     ///
@@ -39,54 +24,169 @@ namespace {
     ///    /objectname{parentinstancename#*/instancename#*}/countername#parameters
     ///    /objectname{/basecounter}/countername,parameters
     ///
-    namespace x3 = boost::spirit::x3;
+    ///    path:      "/counters"? '/' object instance? ('/' counter)?
+    ///                   ('@' parameters)?
+    ///    instance:  '{' parent ('/' child)? ('/' subchild)? '}'
+    ///    parent:    path (the base counter) | name index?
+    ///    child:     name ('#' any characters except '/' and '}')?
+    ///    subchild:  name index?
+    ///    index:     '#' unsigned-integer | "#*"
+    ///
+    // All parse functions consume the matched part of the input.
+    using hpx::performance_counters::instance_elements;
+    using hpx::performance_counters::instance_name;
+    using hpx::performance_counters::path_elements;
 
-    x3::rule<class path_parser, hpx::performance_counters::path_elements> const
-        path_parser = "path_parser";
-    x3::rule<class instance, hpx::performance_counters::instance_elements> const
-        instance = "instance";
-    x3::rule<class parent, hpx::performance_counters::instance_name> const
-        parent = "parent";
-    x3::rule<class child, hpx::performance_counters::instance_name> const
-        child = "child";
-    x3::rule<class subchild, hpx::performance_counters::instance_name> const
-        subchild = "subchild";
-    x3::rule<class raw_uint, std::string> const raw_uint = "raw_uint";
+    bool parse_char(std::string_view& input, char c)
+    {
+        if (!input.starts_with(c))
+            return false;
 
-    auto const path_parser_def =
-        -x3::lit(hpx::performance_counters::counter_prefix) >> '/' >>
-        +~x3::char_("/{#@") >> -instance >> -('/' >> +~x3::char_("#}@")) >>
-        -('@' >> +x3::char_);
+        input.remove_prefix(1);
+        return true;
+    }
 
-    auto const instance_def = '{' >> parent >> -('/' >> child) >>
-        -('/' >> subchild) >> '}';
+    // one or more characters that are not listed in excluded
+    bool parse_token(
+        std::string_view& input, std::string_view excluded, std::string& token)
+    {
+        std::string_view const match =
+            input.substr(0, input.find_first_of(excluded));
+        if (match.empty())
+            return false;
 
-    auto const parent_def = &x3::lit('/') >> x3::raw[path_parser] >>
-            x3::attr("-1") >> x3::attr(true)
-        // base counter
-        | +~x3::char_("#/}") >>
-            ('#' >> raw_uint           // counter parent-instance name
-                | -x3::string("#*")    // counter parent-instance skeleton name
-                ) >>
-            x3::attr(false);
+        token = match;
+        input.remove_prefix(match.size());
+        return true;
+    }
 
-    auto const child_def = +~x3::char_("#/}") >>
-        (x3::char_('#') >> +~x3::char_("/}")    // counter instance name
-            | -x3::string("#*")    // counter instance skeleton name
-            ) >>
-        x3::attr(false);
+    // the leading separator is consumed only if a token follows it
+    bool parse_part(std::string_view& input, char separator,
+        std::string_view excluded, std::string& token)
+    {
+        std::string_view rest = input;
+        if (!parse_char(rest, separator) || !parse_token(rest, excluded, token))
+            return false;
 
-    auto const subchild_def = +~x3::char_("#}") >>
-        ('#' >> raw_uint           // counter (sub-)instance name
-            | -x3::string("#*")    // counter (sub-)instance skeleton name
-            ) >>
-        x3::attr(false);
+        input = rest;
+        return true;
+    }
 
-    auto const raw_uint_def = x3::raw[x3::uint_];
+    // the index is optional, "#*" is kept as is, a number is stored without '#'
+    void parse_index(std::string_view& input, std::string& index)
+    {
+        if (input.starts_with("#*"))
+        {
+            index = "#*";
+            input.remove_prefix(2);
+            return;
+        }
 
-    BOOST_SPIRIT_DEFINE(    //-V801
-        path_parser, instance, parent, child, subchild, raw_uint)
+        std::string_view rest = input;
+        if (!parse_char(rest, '#'))
+            return;
 
+        unsigned int value = 0;
+        auto const [ptr, ec] =
+            std::from_chars(rest.data(), rest.data() + rest.size(), value);
+        if (ec != std::errc())
+            return;
+
+        auto const length = static_cast<std::size_t>(ptr - rest.data());
+        index = rest.substr(0, length);
+        input = rest.substr(length);
+    }
+
+    bool parse_path(std::string_view& input, path_elements& elements);
+
+    bool parse_parent(std::string_view& input, instance_name& parent)
+    {
+        // the full name of a base counter
+        if (input.starts_with('/'))
+        {
+            std::string_view rest = input;
+            path_elements base_counter;
+            if (!parse_path(rest, base_counter))
+                return false;
+
+            parent.name_ = input.substr(0, input.size() - rest.size());
+            parent.index_ = "-1";
+            parent.basename_ = true;
+            input = rest;
+            return true;
+        }
+
+        if (!parse_token(input, "#/}", parent.name_))
+            return false;
+
+        parse_index(input, parent.index_);
+        return true;
+    }
+
+    bool parse_child(std::string_view& input, instance_name& child)
+    {
+        std::string_view rest = input;
+        if (!parse_char(rest, '/') || !parse_token(rest, "#/}", child.name_))
+            return false;
+
+        // unlike for the other names the index includes the '#'
+        std::string index;
+        if (parse_part(rest, '#', "/}", index))
+            child.index_ = '#' + index;
+
+        input = rest;
+        return true;
+    }
+
+    bool parse_subchild(std::string_view& input, instance_name& subchild)
+    {
+        std::string_view rest = input;
+        if (!parse_char(rest, '/') || !parse_token(rest, "#}", subchild.name_))
+            return false;
+
+        parse_index(rest, subchild.index_);
+        input = rest;
+        return true;
+    }
+
+    // the input is left untouched if it doesn't start with a complete instance
+    void parse_instance(std::string_view& input, instance_elements& instance)
+    {
+        std::string_view rest = input;
+        instance_elements result;
+        if (!parse_char(rest, '{') || !parse_parent(rest, result.parent_))
+            return;
+
+        parse_child(rest, result.child_);
+        parse_subchild(rest, result.subchild_);
+
+        if (!parse_char(rest, '}'))
+            return;
+
+        instance = std::move(result);
+        input = rest;
+    }
+
+    bool parse_path(std::string_view& input, path_elements& elements)
+    {
+        constexpr std::string_view prefix =
+            hpx::performance_counters::counter_prefix;
+        if (input.starts_with(prefix))
+            input.remove_prefix(prefix.size());
+
+        if (!parse_char(input, '/') ||
+            !parse_token(input, "/{#@", elements.object_))
+        {
+            return false;
+        }
+
+        parse_instance(input, elements.instance_);
+        parse_part(input, '/', "#}@", elements.counter_);
+
+        // the parameters extend to the end of the name
+        parse_part(input, '@', "", elements.parameters_);
+        return true;
+    }
 }    // namespace
 
 namespace hpx::performance_counters {
@@ -94,8 +194,7 @@ namespace hpx::performance_counters {
     bool parse_counter_name(std::string const& name, path_elements& elements)
     {
         // parse the full name
-        std::string::const_iterator begin = name.begin();
-        return x3::parse(begin, name.end(), path_parser, elements) &&
-            begin == name.end();
+        std::string_view input = name;
+        return parse_path(input, elements) && input.empty();
     }
 }    // namespace hpx::performance_counters
