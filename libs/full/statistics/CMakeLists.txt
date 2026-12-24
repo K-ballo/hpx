@@ -13,7 +13,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 # Default location is $HPX_ROOT/libs/statistics/include
 set(statistics_headers
     hpx/statistics/histogram.hpp hpx/statistics/rolling_max.hpp
-    hpx/statistics/rolling_min.hpp
+    hpx/statistics/rolling_min.hpp hpx/statistics/tags.hpp
 )
 
 # Default location is $HPX_ROOT/libs/statistics/include_compatibility

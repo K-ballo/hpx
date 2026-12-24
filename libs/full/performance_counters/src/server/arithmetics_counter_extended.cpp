@@ -9,6 +9,7 @@
 #include <hpx/modules/errors.hpp>
 #include <hpx/modules/runtime_components.hpp>
 #include <hpx/modules/runtime_local.hpp>
+#include <hpx/modules/statistics.hpp>
 #include <hpx/modules/string_util.hpp>
 
 #include <hpx/performance_counters/counter_creators.hpp>
@@ -63,8 +64,10 @@ namespace hpx::performance_counters::server {
         struct statistic_get_value;
 
         template <>
-        struct statistic_get_value<boost::accumulators::tag::mean>
+        struct statistic_get_value<hpx::util::tag::mean>
         {
+            using feature = boost::accumulators::tag::mean;
+
             template <typename Accumulator>
             static double call(Accumulator const& accum)
             {
@@ -73,8 +76,10 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct statistic_get_value<boost::accumulators::tag::variance>
+        struct statistic_get_value<hpx::util::tag::variance>
         {
+            using feature = boost::accumulators::tag::variance;
+
             template <typename Accumulator>
             static double call(Accumulator const& accum)
             {
@@ -83,8 +88,10 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct statistic_get_value<boost::accumulators::tag::median>
+        struct statistic_get_value<hpx::util::tag::median>
         {
+            using feature = boost::accumulators::tag::median;
+
             template <typename Accumulator>
             static double call(Accumulator const& accum)
             {
@@ -93,8 +100,10 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct statistic_get_value<boost::accumulators::tag::min>
+        struct statistic_get_value<hpx::util::tag::min>
         {
+            using feature = boost::accumulators::tag::min;
+
             template <typename Accumulator>
             static double call(Accumulator const& accum)
             {
@@ -103,8 +112,10 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct statistic_get_value<boost::accumulators::tag::max>
+        struct statistic_get_value<hpx::util::tag::max>
         {
+            using feature = boost::accumulators::tag::max;
+
             template <typename Accumulator>
             static double call(Accumulator const& accum)
             {
@@ -113,8 +124,10 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct statistic_get_value<boost::accumulators::tag::count>
+        struct statistic_get_value<hpx::util::tag::count>
         {
+            using feature = boost::accumulators::tag::count;
+
             template <typename Accumulator>
             static double call(Accumulator const& accum)
             {
@@ -132,7 +145,8 @@ namespace hpx::performance_counters::server {
 
         // apply arithmetic Statistic
         using accumulator_type = boost::accumulators::accumulator_set<double,
-            boost::accumulators::stats<Statistic>>;
+            boost::accumulators::stats<
+                typename detail::statistic_get_value<Statistic>::feature>>;
 
         accumulator_type accum;
         for (counter_value const& base_value : base_values)
@@ -198,23 +212,23 @@ namespace hpx::performance_counters::server {
 
 ///////////////////////////////////////////////////////////////////////////////
 template class HPX_EXPORT hpx::performance_counters::server::
-    arithmetics_counter_extended<boost::accumulators::tag::mean>;
+    arithmetics_counter_extended<hpx::util::tag::mean>;
 template class HPX_EXPORT hpx::performance_counters::server::
-    arithmetics_counter_extended<boost::accumulators::tag::variance>;
+    arithmetics_counter_extended<hpx::util::tag::variance>;
 template class HPX_EXPORT hpx::performance_counters::server::
-    arithmetics_counter_extended<boost::accumulators::tag::median>;
+    arithmetics_counter_extended<hpx::util::tag::median>;
 template class HPX_EXPORT hpx::performance_counters::server::
-    arithmetics_counter_extended<boost::accumulators::tag::min>;
+    arithmetics_counter_extended<hpx::util::tag::min>;
 template class HPX_EXPORT hpx::performance_counters::server::
-    arithmetics_counter_extended<boost::accumulators::tag::max>;
+    arithmetics_counter_extended<hpx::util::tag::max>;
 template class HPX_EXPORT hpx::performance_counters::server::
-    arithmetics_counter_extended<boost::accumulators::tag::count>;
+    arithmetics_counter_extended<hpx::util::tag::count>;
 
 ///////////////////////////////////////////////////////////////////////////////
 // /arithmetic/mean
 using mean_arithmetics_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            arithmetics_counter_extended<boost::accumulators::tag::mean>>;
+            arithmetics_counter_extended<hpx::util::tag::mean>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(mean_arithmetics_counter_type,
     mean_arithmetics_counter, "base_performance_counter",
@@ -225,7 +239,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(mean_arithmetics_counter_type::wrapped_type)
 // /arithmetic/variance
 using variance_arithmetics_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            arithmetics_counter_extended<boost::accumulators::tag::variance>>;
+            arithmetics_counter_extended<hpx::util::tag::variance>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(variance_arithmetics_counter_type,
     variance_arithmetics_counter, "base_performance_counter",
@@ -236,7 +250,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(variance_arithmetics_counter_type::wrapped_type)
 // /arithmetic/median
 using median_arithmetics_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            arithmetics_counter_extended<boost::accumulators::tag::median>>;
+            arithmetics_counter_extended<hpx::util::tag::median>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(median_arithmetics_counter_type,
     median_arithmetics_counter, "base_performance_counter",
@@ -247,7 +261,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(median_arithmetics_counter_type::wrapped_type)
 // /arithmetic/min
 using min_arithmetics_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            arithmetics_counter_extended<boost::accumulators::tag::min>>;
+            arithmetics_counter_extended<hpx::util::tag::min>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(min_arithmetics_counter_type,
     min_arithmetics_counter, "base_performance_counter",
@@ -258,7 +272,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(min_arithmetics_counter_type::wrapped_type)
 // /arithmetic/max
 using max_arithmetics_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            arithmetics_counter_extended<boost::accumulators::tag::max>>;
+            arithmetics_counter_extended<hpx::util::tag::max>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(max_arithmetics_counter_type,
     max_arithmetics_counter, "base_performance_counter",
@@ -269,7 +283,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(max_arithmetics_counter_type::wrapped_type)
 // /arithmetic/count
 using count_arithmetics_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            arithmetics_counter_extended<boost::accumulators::tag::count>>;
+            arithmetics_counter_extended<hpx::util::tag::count>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(count_arithmetics_counter_type,
     count_arithmetics_counter, "base_performance_counter",
