@@ -63,7 +63,7 @@ namespace hpx::performance_counters::server {
         struct counter_type_from_statistic;
 
         template <>
-        struct counter_type_from_statistic<boost::accumulators::tag::mean>
+        struct counter_type_from_statistic<hpx::util::tag::mean>
           : counter_type_from_statistic_base
         {
             using aggregating_tag = boost::accumulators::tag::mean;
@@ -93,7 +93,7 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<boost::accumulators::tag::variance>
+        struct counter_type_from_statistic<hpx::util::tag::variance>
           : counter_type_from_statistic_base
         {
             using aggregating_tag = boost::accumulators::tag::variance;
@@ -123,7 +123,7 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<boost::accumulators::tag::median>
+        struct counter_type_from_statistic<hpx::util::tag::median>
           : counter_type_from_statistic_base
         {
             using aggregating_tag = boost::accumulators::tag::median;
@@ -156,8 +156,7 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<
-            boost::accumulators::tag::rolling_mean>
+        struct counter_type_from_statistic<hpx::util::tag::rolling_mean>
           : counter_type_from_statistic_base
         {
             using aggregating_tag = boost::accumulators::tag::rolling_mean;
@@ -197,8 +196,7 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<
-            boost::accumulators::tag::rolling_variance>
+        struct counter_type_from_statistic<hpx::util::tag::rolling_variance>
           : counter_type_from_statistic_base
         {
             using aggregating_tag = boost::accumulators::tag::rolling_variance;
@@ -238,7 +236,7 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<boost::accumulators::tag::max>
+        struct counter_type_from_statistic<hpx::util::tag::max>
           : counter_type_from_statistic_base
         {
             using aggregating_tag = boost::accumulators::tag::max;
@@ -268,7 +266,7 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<boost::accumulators::tag::min>
+        struct counter_type_from_statistic<hpx::util::tag::min>
           : counter_type_from_statistic_base
         {
             using aggregating_tag = boost::accumulators::tag::min;
@@ -655,20 +653,20 @@ namespace hpx::performance_counters::server {
 }    // namespace hpx::performance_counters::server
 
 ///////////////////////////////////////////////////////////////////////////////
+template class HPX_EXPORT
+    hpx::performance_counters::server::statistics_counter<hpx::util::tag::mean>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::mean>;
+    hpx::util::tag::variance>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::variance>;
+    hpx::util::tag::rolling_variance>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::rolling_variance>;
+    hpx::util::tag::median>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::median>;
-template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::rolling_mean>;
-template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::max>;
-template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::min>;
+    hpx::util::tag::rolling_mean>;
+template class HPX_EXPORT
+    hpx::performance_counters::server::statistics_counter<hpx::util::tag::max>;
+template class HPX_EXPORT
+    hpx::performance_counters::server::statistics_counter<hpx::util::tag::min>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
     hpx::util::tag::rolling_min>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
@@ -676,9 +674,8 @@ template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
 
 ///////////////////////////////////////////////////////////////////////////////
 // Average
-using average_count_counter_type =
-    hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::mean>>;
+using average_count_counter_type = hpx::components::component<hpx::
+        performance_counters::server::statistics_counter<hpx::util::tag::mean>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(average_count_counter_type,
     average_count_counter, "base_performance_counter",
@@ -689,7 +686,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(average_count_counter_type::wrapped_type)
 // Rolling variance
 using rolling_variance_count_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::rolling_variance>>;
+            statistics_counter<hpx::util::tag::rolling_variance>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(rolling_variance_count_counter_type,
     rolling_variance_count_counter, "base_performance_counter",
@@ -700,7 +697,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(rolling_variance_count_counter_type::wrapped_type)
 // Variance
 using variance_count_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::variance>>;
+            statistics_counter<hpx::util::tag::variance>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(variance_count_counter_type,
     variance_count_counter, "base_performance_counter",
@@ -711,7 +708,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(variance_count_counter_type::wrapped_type)
 // Rolling average
 using rolling_mean_count_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::rolling_mean>>;
+            statistics_counter<hpx::util::tag::rolling_mean>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(rolling_mean_count_counter_type,
     rolling_mean_count_counter, "base_performance_counter",
@@ -722,7 +719,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(rolling_mean_count_counter_type::wrapped_type)
 // Median
 using median_count_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::median>>;
+            statistics_counter<hpx::util::tag::median>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(median_count_counter_type,
     median_count_counter, "base_performance_counter",
@@ -731,9 +728,8 @@ HPX_DEFINE_GET_COMPONENT_TYPE(median_count_counter_type::wrapped_type)
 
 ///////////////////////////////////////////////////////////////////////////////
 // Max
-using max_count_counter_type =
-    hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::max>>;
+using max_count_counter_type = hpx::components::component<
+    hpx::performance_counters::server::statistics_counter<hpx::util::tag::max>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(max_count_counter_type,
     max_count_counter, "base_performance_counter",
@@ -742,9 +738,8 @@ HPX_DEFINE_GET_COMPONENT_TYPE(max_count_counter_type::wrapped_type)
 
 ///////////////////////////////////////////////////////////////////////////////
 // Min
-using min_count_counter_type =
-    hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::min>>;
+using min_count_counter_type = hpx::components::component<
+    hpx::performance_counters::server::statistics_counter<hpx::util::tag::min>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(min_count_counter_type,
     min_count_counter, "base_performance_counter",
