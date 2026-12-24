@@ -61,5 +61,14 @@ int main()
     test("r[1,2]n[1-2,5]x",
         {"r1n1x", "r1n2x", "r1n5x", "r2n1x", "r2n2x", "r2n5x"});
 
+    // a plain name next to a reversed range
+    test("a,b[3-2]", {"a", "b2", "b3"});
+
+    // the valid part in front of an error is kept
+    test("a,[", {"a"});
+    test("a,b[2", {"a", "b"});
+    test("a,b[]", {"a", "b"});
+    test("[1]", {});
+
     return hpx::util::report_errors();
 }
