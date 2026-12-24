@@ -539,6 +539,11 @@ namespace test {
         "/objectname{parentinstancename/#1}/countername",
         "/objectname{parentinstancename/instancename#}/countername",
         "/objectname{parentinstancename/instancename#1}/",
+        "/objectname{parentinstancename#a}/countername",
+        "/objectname{parentinstancename#4294967296}/countername",
+        "/objectname{parentinstancename}countername",
+        "/objectname{parentinstancename}/countername@",
+        "/countersobjectname/countername",
         nullptr
     };
     // clang-format on
