@@ -18,13 +18,8 @@
 #include <hpx/performance_counters/server/arithmetics_counter_extended.hpp>
 
 #include <boost/accumulators/accumulators.hpp>
-#include <boost/accumulators/statistics/count.hpp>
-#include <boost/accumulators/statistics/max.hpp>
-#include <boost/accumulators/statistics/mean.hpp>
 #include <boost/accumulators/statistics/median.hpp>
-#include <boost/accumulators/statistics/min.hpp>
 #include <boost/accumulators/statistics/stats.hpp>
-#include <boost/accumulators/statistics/variance.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -60,78 +55,27 @@ namespace hpx::performance_counters::server {
     }
 
     namespace detail {
+
         template <typename Statistic>
-        struct statistic_get_value;
-
-        template <>
-        struct statistic_get_value<hpx::util::tag::mean>
+        struct statistic_accumulator
         {
-            using feature = boost::accumulators::tag::mean;
+            using type = hpx::util::accumulator_set<double, Statistic>;
 
-            template <typename Accumulator>
-            static double call(Accumulator const& accum)
+            static double get_value(type const& accum)
             {
-                return boost::accumulators::mean(accum);
+                return static_cast<double>(accum.result());
             }
         };
 
         template <>
-        struct statistic_get_value<hpx::util::tag::variance>
+        struct statistic_accumulator<hpx::util::tag::median>
         {
-            using feature = boost::accumulators::tag::variance;
+            using type = boost::accumulators::accumulator_set<double,
+                boost::accumulators::stats<boost::accumulators::tag::median>>;
 
-            template <typename Accumulator>
-            static double call(Accumulator const& accum)
-            {
-                return boost::accumulators::variance(accum);
-            }
-        };
-
-        template <>
-        struct statistic_get_value<hpx::util::tag::median>
-        {
-            using feature = boost::accumulators::tag::median;
-
-            template <typename Accumulator>
-            static double call(Accumulator const& accum)
+            static double get_value(type const& accum)
             {
                 return boost::accumulators::median(accum);
-            }
-        };
-
-        template <>
-        struct statistic_get_value<hpx::util::tag::min>
-        {
-            using feature = boost::accumulators::tag::min;
-
-            template <typename Accumulator>
-            static double call(Accumulator const& accum)
-            {
-                return (boost::accumulators::min) (accum);
-            }
-        };
-
-        template <>
-        struct statistic_get_value<hpx::util::tag::max>
-        {
-            using feature = boost::accumulators::tag::max;
-
-            template <typename Accumulator>
-            static double call(Accumulator const& accum)
-            {
-                return (boost::accumulators::max) (accum);
-            }
-        };
-
-        template <>
-        struct statistic_get_value<hpx::util::tag::count>
-        {
-            using feature = boost::accumulators::tag::count;
-
-            template <typename Accumulator>
-            static double call(Accumulator const& accum)
-            {
-                return static_cast<double>(boost::accumulators::count(accum));
             }
         };
     }    // namespace detail
@@ -144,16 +88,14 @@ namespace hpx::performance_counters::server {
             counters_.get_counter_values(hpx::launch::sync);
 
         // apply arithmetic Statistic
-        using accumulator_type = boost::accumulators::accumulator_set<double,
-            boost::accumulators::stats<
-                typename detail::statistic_get_value<Statistic>::feature>>;
+        using statistic = detail::statistic_accumulator<Statistic>;
 
-        accumulator_type accum;
+        typename statistic::type accum;
         for (counter_value const& base_value : base_values)
         {
             accum(base_value.get_value<double>());
         }
-        double value = detail::statistic_get_value<Statistic>::call(accum);
+        double value = statistic::get_value(accum);
 
         if (base_values[0].scale_inverse_ &&
             static_cast<double>(base_values[0].scaling_) != 1.0)    //-V550

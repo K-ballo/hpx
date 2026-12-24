@@ -4,7 +4,7 @@
 # Distributed under the Boost Software License, Version 1.0. (See accompanying
 # file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 
-set(tests histogram rolling_min_max)
+set(tests accumulator_set histogram rolling_min_max)
 
 foreach(test ${tests})
   set(sources ${test}.cpp)
