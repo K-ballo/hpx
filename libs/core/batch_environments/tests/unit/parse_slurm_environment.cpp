@@ -136,6 +136,51 @@ static auto threadspercore_exclusive_test() -> void
     return;
 }
 
+static auto check_nodelist(
+    char const* input, std::vector<std::string> const& expected) -> void
+{
+    std::vector<std::pair<char const*, char const*>> const environment{
+        {"SLURM_PROCID", "0"}, {"SLURM_CPUS_PER_TASK", "1"},
+        {"SLURM_STEP_NODELIST", input}};
+    for (auto const& env : environment)
+    {
+#if _WIN32
+        ::_putenv_s(env.first, env.second);
+#else
+        ::setenv(env.first, env.second, 1);
+#endif
+    }
+
+    std::vector<std::string> nodelist;
+    hpx::util::batch_environments::detail::slurm_environment env(
+        nodelist, enable_debug);
+    HPX_TEST_EQ(nodelist.size(), expected.size());
+    HPX_TEST(nodelist == expected);
+
+    for (auto const& env : environment)
+    {
+#if _WIN32
+        ::_putenv_s(env.first, "");
+#else
+        ::unsetenv(env.first);
+#endif
+    }
+}
+
+static auto nodelist_test() -> void
+{
+    check_nodelist("n", {"n"});
+    check_nodelist("a,b[3-2]", {"a", "b2", "b3"});
+    check_nodelist("n[01-03,7]", {"n01", "n02", "n03", "n7"});
+    check_nodelist("r[1-2]-ib", {"r1-ib", "r2-ib"});
+
+    // the valid part in front of an error is kept
+    check_nodelist("a,[", {"a"});
+    check_nodelist("a,b[2", {"a", "b"});
+    check_nodelist("a,b[]", {"a", "b"});
+    check_nodelist("[1]", {});
+}
+
 int main()
 {
     // disabled for run in slurm environment
@@ -149,5 +194,6 @@ int main()
     cpuspertask_exclusive_test();
     threadspercore_test();
     threadspercore_exclusive_test();
-    return 0;
+    nodelist_test();
+    return hpx::util::report_errors();
 }
