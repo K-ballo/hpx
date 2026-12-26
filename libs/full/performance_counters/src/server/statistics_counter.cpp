@@ -12,32 +12,13 @@
 #include <hpx/modules/functional.hpp>
 #include <hpx/modules/runtime_components.hpp>
 #include <hpx/modules/runtime_local.hpp>
+#include <hpx/modules/statistics.hpp>
 #include <hpx/modules/thread_support.hpp>
 
 #include <hpx/performance_counters/counter_creators.hpp>
 #include <hpx/performance_counters/counters.hpp>
 #include <hpx/performance_counters/performance_counter.hpp>
 #include <hpx/performance_counters/server/statistics_counter.hpp>
-
-#include <boost/accumulators/accumulators.hpp>
-#include <boost/accumulators/statistics/max.hpp>
-#include <boost/accumulators/statistics/mean.hpp>
-#include <boost/accumulators/statistics/min.hpp>
-#include <boost/accumulators/statistics/rolling_mean.hpp>
-#include <boost/accumulators/statistics/rolling_variance.hpp>
-#include <boost/accumulators/statistics/stats.hpp>
-#include <boost/accumulators/statistics/variance.hpp>
-
-#if defined(HPX_MSVC)
-#pragma warning(push)
-#pragma warning(disable : 4244)
-#endif
-#include <boost/accumulators/statistics/median.hpp>
-#if defined(HPX_MSVC)
-#pragma warning(pop)
-#endif
-
-#include <hpx/modules/statistics.hpp>
 
 #include <boost/spirit/home/x3/char.hpp>
 #include <boost/spirit/home/x3/core.hpp>
@@ -63,19 +44,18 @@ namespace hpx::performance_counters::server {
         struct counter_type_from_statistic;
 
         template <>
-        struct counter_type_from_statistic<boost::accumulators::tag::mean>
+        struct counter_type_from_statistic<hpx::util::tag::mean>
           : counter_type_from_statistic_base
         {
-            using aggregating_tag = boost::accumulators::tag::mean;
+            using aggregating_tag = hpx::util::tag::mean;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t /*parameter2*/) {}
 
             double get_value() override
             {
-                return boost::accumulators::mean(accum_);
+                return accum_.result();
             }
 
             void add_value(double value) override
@@ -93,19 +73,18 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<boost::accumulators::tag::variance>
+        struct counter_type_from_statistic<hpx::util::tag::variance>
           : counter_type_from_statistic_base
         {
-            using aggregating_tag = boost::accumulators::tag::variance;
+            using aggregating_tag = hpx::util::tag::variance;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t /*parameter2*/) {}
 
             double get_value() override
             {
-                return sqrt(boost::accumulators::variance(accum_));
+                return sqrt(accum_.result());
             }
 
             void add_value(double value) override
@@ -123,22 +102,18 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<boost::accumulators::tag::median>
+        struct counter_type_from_statistic<hpx::util::tag::median>
           : counter_type_from_statistic_base
         {
-            using aggregating_tag = boost::accumulators::tag::median;
-            using aggregating_type_tag =
-                boost::accumulators::with_p_square_quantile;
+            using aggregating_tag = hpx::util::tag::median;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag(
-                        aggregating_type_tag)>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t /*parameter2*/) {}
 
             double get_value() override
             {
-                return boost::accumulators::median(accum_);
+                return accum_.result();
             }
 
             void add_value(double value) override
@@ -156,18 +131,15 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<
-            boost::accumulators::tag::rolling_mean>
+        struct counter_type_from_statistic<hpx::util::tag::rolling_mean>
           : counter_type_from_statistic_base
         {
-            using aggregating_tag = boost::accumulators::tag::rolling_mean;
+            using aggregating_tag = hpx::util::tag::rolling_mean;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t parameter2)
-              : accum_(boost::accumulators::tag::rolling_window::window_size =
-                           parameter2)
+              : accum_(hpx::util::tag::rolling_window::window_size = parameter2)
             {
                 if (parameter2 == 0)
                 {
@@ -179,7 +151,7 @@ namespace hpx::performance_counters::server {
 
             double get_value() override
             {
-                return boost::accumulators::rolling_mean(accum_);
+                return accum_.result();
             }
 
             void add_value(double value) override
@@ -197,18 +169,15 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<
-            boost::accumulators::tag::rolling_variance>
+        struct counter_type_from_statistic<hpx::util::tag::rolling_variance>
           : counter_type_from_statistic_base
         {
-            using aggregating_tag = boost::accumulators::tag::rolling_variance;
+            using aggregating_tag = hpx::util::tag::rolling_variance;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t parameter2)
-              : accum_(boost::accumulators::tag::rolling_window::window_size =
-                           parameter2)
+              : accum_(hpx::util::tag::rolling_window::window_size = parameter2)
             {
                 if (parameter2 == 0)
                 {
@@ -220,7 +189,7 @@ namespace hpx::performance_counters::server {
 
             double get_value() override
             {
-                return sqrt(boost::accumulators::rolling_variance(accum_));
+                return sqrt(accum_.result());
             }
 
             void add_value(double value) override
@@ -238,19 +207,18 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<boost::accumulators::tag::max>
+        struct counter_type_from_statistic<hpx::util::tag::max>
           : counter_type_from_statistic_base
         {
-            using aggregating_tag = boost::accumulators::tag::max;
+            using aggregating_tag = hpx::util::tag::max;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t /*parameter2*/) {}
 
             double get_value() override
             {
-                return (boost::accumulators::max) (accum_);
+                return accum_.result();
             }
 
             void add_value(double value) override
@@ -268,19 +236,18 @@ namespace hpx::performance_counters::server {
         };
 
         template <>
-        struct counter_type_from_statistic<boost::accumulators::tag::min>
+        struct counter_type_from_statistic<hpx::util::tag::min>
           : counter_type_from_statistic_base
         {
-            using aggregating_tag = boost::accumulators::tag::min;
+            using aggregating_tag = hpx::util::tag::min;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t /*parameter2*/) {}
 
             double get_value() override
             {
-                return (boost::accumulators::min) (accum_);
+                return accum_.result();
             }
 
             void add_value(double value) override
@@ -303,12 +270,10 @@ namespace hpx::performance_counters::server {
         {
             using aggregating_tag = hpx::util::tag::rolling_min;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t parameter2)
-              : accum_(boost::accumulators::tag::rolling_window::window_size =
-                           parameter2)
+              : accum_(hpx::util::tag::rolling_window::window_size = parameter2)
             {
                 if (parameter2 == 0)
                 {
@@ -343,12 +308,10 @@ namespace hpx::performance_counters::server {
         {
             using aggregating_tag = hpx::util::tag::rolling_max;
             using accumulator_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::stats<aggregating_tag>>;
+                hpx::util::accumulator_set<double, aggregating_tag>;
 
             counter_type_from_statistic(std::size_t parameter2)
-              : accum_(boost::accumulators::tag::rolling_window::window_size =
-                           parameter2)
+              : accum_(hpx::util::tag::rolling_window::window_size = parameter2)
             {
                 if (parameter2 == 0)
                 {
@@ -655,20 +618,20 @@ namespace hpx::performance_counters::server {
 }    // namespace hpx::performance_counters::server
 
 ///////////////////////////////////////////////////////////////////////////////
+template class HPX_EXPORT
+    hpx::performance_counters::server::statistics_counter<hpx::util::tag::mean>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::mean>;
+    hpx::util::tag::variance>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::variance>;
+    hpx::util::tag::rolling_variance>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::rolling_variance>;
+    hpx::util::tag::median>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::median>;
-template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::rolling_mean>;
-template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::max>;
-template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
-    boost::accumulators::tag::min>;
+    hpx::util::tag::rolling_mean>;
+template class HPX_EXPORT
+    hpx::performance_counters::server::statistics_counter<hpx::util::tag::max>;
+template class HPX_EXPORT
+    hpx::performance_counters::server::statistics_counter<hpx::util::tag::min>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
     hpx::util::tag::rolling_min>;
 template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
@@ -676,9 +639,8 @@ template class HPX_EXPORT hpx::performance_counters::server::statistics_counter<
 
 ///////////////////////////////////////////////////////////////////////////////
 // Average
-using average_count_counter_type =
-    hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::mean>>;
+using average_count_counter_type = hpx::components::component<hpx::
+        performance_counters::server::statistics_counter<hpx::util::tag::mean>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(average_count_counter_type,
     average_count_counter, "base_performance_counter",
@@ -689,7 +651,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(average_count_counter_type::wrapped_type)
 // Rolling variance
 using rolling_variance_count_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::rolling_variance>>;
+            statistics_counter<hpx::util::tag::rolling_variance>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(rolling_variance_count_counter_type,
     rolling_variance_count_counter, "base_performance_counter",
@@ -700,7 +662,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(rolling_variance_count_counter_type::wrapped_type)
 // Variance
 using variance_count_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::variance>>;
+            statistics_counter<hpx::util::tag::variance>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(variance_count_counter_type,
     variance_count_counter, "base_performance_counter",
@@ -711,7 +673,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(variance_count_counter_type::wrapped_type)
 // Rolling average
 using rolling_mean_count_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::rolling_mean>>;
+            statistics_counter<hpx::util::tag::rolling_mean>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(rolling_mean_count_counter_type,
     rolling_mean_count_counter, "base_performance_counter",
@@ -722,7 +684,7 @@ HPX_DEFINE_GET_COMPONENT_TYPE(rolling_mean_count_counter_type::wrapped_type)
 // Median
 using median_count_counter_type =
     hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::median>>;
+            statistics_counter<hpx::util::tag::median>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(median_count_counter_type,
     median_count_counter, "base_performance_counter",
@@ -731,9 +693,8 @@ HPX_DEFINE_GET_COMPONENT_TYPE(median_count_counter_type::wrapped_type)
 
 ///////////////////////////////////////////////////////////////////////////////
 // Max
-using max_count_counter_type =
-    hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::max>>;
+using max_count_counter_type = hpx::components::component<
+    hpx::performance_counters::server::statistics_counter<hpx::util::tag::max>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(max_count_counter_type,
     max_count_counter, "base_performance_counter",
@@ -742,9 +703,8 @@ HPX_DEFINE_GET_COMPONENT_TYPE(max_count_counter_type::wrapped_type)
 
 ///////////////////////////////////////////////////////////////////////////////
 // Min
-using min_count_counter_type =
-    hpx::components::component<hpx::performance_counters::server::
-            statistics_counter<boost::accumulators::tag::min>>;
+using min_count_counter_type = hpx::components::component<
+    hpx::performance_counters::server::statistics_counter<hpx::util::tag::min>>;
 
 HPX_REGISTER_DERIVED_COMPONENT_FACTORY(min_count_counter_type,
     min_count_counter, "base_performance_counter",

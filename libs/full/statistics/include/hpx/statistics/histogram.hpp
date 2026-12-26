@@ -8,197 +8,143 @@
 
 #include <hpx/config.hpp>
 #include <hpx/modules/iterator_support.hpp>
-
-#include <boost/accumulators/framework/accumulator_base.hpp>
-#include <boost/accumulators/framework/depends_on.hpp>
-#include <boost/accumulators/framework/extractor.hpp>
-#include <boost/accumulators/framework/parameters/sample.hpp>
-#include <boost/accumulators/numeric/functional.hpp>
-#include <boost/accumulators/statistics/count.hpp>
-#include <boost/accumulators/statistics/max.hpp>
-#include <boost/accumulators/statistics/min.hpp>
-#include <boost/accumulators/statistics_fwd.hpp>
-#include <boost/parameter/keyword.hpp>
+#include <hpx/statistics/accumulator_set.hpp>
+#include <hpx/statistics/tags.hpp>
 
 #include <cstddef>
 #if defined(HPX_HAVE_TEXTUAL_STD_INCLUDES)
 #include <algorithm>
-#include <functional>
 #include <limits>
 #include <utility>
 #include <vector>
 #endif
 
-////////////////////////////////////////////////////////////////////////////////
-namespace boost::accumulators {
-
-    ///////////////////////////////////////////////////////////////////////////
-    // cache_size and num_bins named parameters
-    BOOST_PARAMETER_NESTED_KEYWORD(tag, histogram_num_bins, num_bins)
-    BOOST_PARAMETER_NESTED_KEYWORD(tag, histogram_min_range, min_range)
-    BOOST_PARAMETER_NESTED_KEYWORD(tag, histogram_max_range, max_range)
-}    // namespace boost::accumulators
-
 namespace hpx::util {
 
-    using boost::accumulators::histogram_max_range;
-    using boost::accumulators::histogram_min_range;
-    using boost::accumulators::histogram_num_bins;
+    /// The names of the parameters of the histogram
+    HPX_CXX_EXPORT inline constexpr auto const& histogram_num_bins =
+        tag::histogram::num_bins;
+    HPX_CXX_EXPORT inline constexpr auto const& histogram_min_range =
+        tag::histogram::min_range;
+    HPX_CXX_EXPORT inline constexpr auto const& histogram_max_range =
+        tag::histogram::max_range;
 
     namespace detail {
 
-        ///////////////////////////////////////////////////////////////////////////
-        // The histogram estimator returns a histogram of the sample
-        // distribution. The positions and sizes of the bins are determined
-        // using a specifiable number of cached samples (cache_size). The range
-        // between the minimum and the maximum of the cached samples is
-        // subdivided into a specifiable number of bins (num_bins) of same size.
-        // Additionally, an under- and an overflow bin is added to capture
-        // future under- and overflow samples. Once the bins are determined, the
-        // cached samples and all subsequent samples are added to the correct
-        // bins. At the end, a range of std::pair is return, where each pair
-        // contains the position of the bin (lower bound) and the samples count
-        // (normalized with the total number of samples).
-        template <typename Sample>
-        struct histogram_impl : boost::accumulators::accumulator_base
+        // gives access to any of the named arguments by their names
+        template <typename... Args>
+        struct named_arguments : Args...
         {
-            using float_type =
-                typename boost::numeric::functional::fdiv_base<Sample,
-                    std::size_t>::result_type;
-            using histogram_type =
-                std::vector<std::pair<float_type, float_type>>;
-            using array_type = std::vector<float_type>;
-
-            using result_type =
-                util::iterator_range<typename histogram_type::iterator>;
-
-// conversion from 'const __int64' to 'const double', possible loss of data
-#if defined(HPX_MSVC_WARNING_PRAGMA)
-#pragma warning(push)
-#pragma warning(disable : 4244)
-#endif
-            template <typename Args>
-            explicit histogram_impl(Args const& args)
-              : num_bins_(args[histogram_num_bins])
-              , minimum_(args[histogram_min_range])
-              , maximum_(args[histogram_max_range])
-              , bin_size_(boost::numeric::average(
-                    args[histogram_max_range] - args[histogram_min_range],
-                    args[histogram_num_bins]))
-              , samples_in_bin_(
-                    static_cast<std::size_t>(args[histogram_num_bins] + 2), 0.)
-              , bin_positions_(args[histogram_num_bins] + 2)
-              , histogram_(
-                    static_cast<std::size_t>(args[histogram_num_bins] + 2),
-                    std::make_pair(0, 1))
-              , is_dirty_(true)
-            {
-                // determine bin positions (their lower bounds)
-                for (std::size_t i = 0; i < num_bins_ + 2; ++i)
-                {
-                    bin_positions_[i] =
-                        minimum_ + (static_cast<double>(i) - 1.0) * bin_size_;
-                }
-            }
-#if defined(HPX_MSVC_WARNING_PRAGMA)
-#pragma warning(pop)
-#endif
-
-            template <typename Args>
-            void operator()(Args const& args)
-            {
-                //std::size_t cnt = count(args);
-                {
-                    if (args[boost::accumulators::sample] < bin_positions_[1])
-                    {
-                        ++samples_in_bin_[0];
-                    }
-                    else if (args[boost::accumulators::sample] >=
-                        bin_positions_[num_bins_ + 1])
-                    {
-                        ++samples_in_bin_[num_bins_ + 1];
-                    }
-                    else
-                    {
-                        auto it = std::upper_bound(bin_positions_.begin(),
-                            bin_positions_.end(),
-                            args[boost::accumulators::sample]);
-
-                        std::size_t const d =
-                            std::distance(bin_positions_.begin(), it);
-                        ++samples_in_bin_[d - 1];
-                    }
-                }
-            }
-
-            template <typename Args>
-            result_type result(Args const& args) const
-            {
-                // creates a vector of std::pair where each pair i holds the
-                // values bin_positions[i] (x-axis of histogram) and
-                // samples_in_bin[i] / cnt (y-axis of histogram).
-
-                for (std::size_t i = 0; i < num_bins_ + 2; ++i)
-                {
-                    histogram_[i] = std::make_pair(bin_positions_[i],
-                        boost::numeric::average(samples_in_bin_[i],
-                            boost::accumulators::count(args)));
-                }
-
-                // returns a range of pairs
-                return util::iterator_range(histogram_);
-            }
-
-        private:
-            std::size_t num_bins_;    // number of bins
-            float_type minimum_;
-            float_type maximum_;
-            float_type bin_size_;
-            array_type samples_in_bin_;    // number of samples in each bin
-            array_type bin_positions_;     // lower bounds of bins
-            mutable histogram_type histogram_;    // histogram
-            mutable bool is_dirty_;
         };
+
+        template <typename Name, typename T>
+        constexpr T argument(named_value<Name, T> const& arg) noexcept
+        {
+            return arg.value;
+        }
     }    // namespace detail
-}    // namespace hpx::util
 
-///////////////////////////////////////////////////////////////////////////////
-// tag::histogram
-namespace boost::accumulators {
+    /// The distribution of the samples over num_bins bins of the same size
+    /// covering [min_range, max_range), plus a bin each for the samples below
+    /// and above that range. For each bin \a result() returns its lower bound
+    /// and the fraction of all samples it holds (not-a-number if there are no
+    /// samples). Constructed with the three named arguments, in any order:
+    ///
+    /// \code
+    ///     accumulator_set<double, tag::histogram> hist(
+    ///         tag::histogram::num_bins = 20,
+    ///         tag::histogram::min_range = 0.0,
+    ///         tag::histogram::max_range = 100.0);
+    /// \endcode
+    HPX_CXX_EXPORT template <typename Sample>
+    class accumulator_set<Sample, tag::histogram>
+    {
+        using float_type = detail::quotient_t<Sample>;
+        using histogram_type = std::vector<std::pair<float_type, float_type>>;
 
-    namespace tag {
+    public:
+        using result_type =
+            util::iterator_range<typename histogram_type::iterator>;
 
-        struct histogram
-          : depends_on<count>
-          , histogram_num_bins
-          , histogram_min_range
-          , histogram_max_range
+        template <typename A1, typename A2, typename A3>
+        accumulator_set(A1 a1, A2 a2, A3 a3)
         {
-            struct impl
+            detail::named_arguments<A1, A2, A3> const args{a1, a2, a3};
+
+            auto const num_bins =
+                detail::argument<tag::histogram::num_bins_name>(args);
+            auto const min_range =
+                detail::argument<tag::histogram::min_range_name>(args);
+            auto const max_range =
+                detail::argument<tag::histogram::max_range_name>(args);
+
+            num_bins_ = static_cast<std::size_t>(num_bins);
+            auto const size = static_cast<std::size_t>(num_bins + 2);
+
+            float_type const bin_size =
+                static_cast<float_type>(max_range - min_range) /
+                static_cast<float_type>(num_bins);
+
+            samples_in_bin_.resize(size);
+            histogram_.resize(size);
+            bin_positions_.resize(size);
+            for (std::size_t i = 0; i != size; ++i)
             {
-                template <typename Sample, typename Weight>
-                struct apply
-                {
-                    using type = hpx::util::detail::histogram_impl<Sample>;
-                };
-            };
-        };
-    }    // namespace tag
+                bin_positions_[i] = static_cast<float_type>(min_range) +
+                    (static_cast<float_type>(i) - 1) * bin_size;
+            }
+        }
 
-    ///////////////////////////////////////////////////////////////////////////////
-    // extract::histogram
-    namespace extract {
+        void operator()(Sample sample)
+        {
+            auto const value = static_cast<float_type>(sample);
+            ++count_;
 
-        inline constexpr extractor<tag::histogram> const histogram = {};
+            if (value < bin_positions_[1])
+            {
+                ++samples_in_bin_.front();
+            }
+            else if (value >= bin_positions_[num_bins_ + 1])
+            {
+                ++samples_in_bin_[num_bins_ + 1];
+            }
+            else
+            {
+                auto const it = std::upper_bound(
+                    bin_positions_.begin(), bin_positions_.end(), value);
+                ++samples_in_bin_[static_cast<std::size_t>(
+                                      it - bin_positions_.begin()) -
+                    1];
+            }
+        }
+
+        /// The returned range refers to data owned by this object, it stays
+        /// valid until the next call of this function.
+        [[nodiscard]] result_type result() const
+        {
+            for (std::size_t i = 0; i != histogram_.size(); ++i)
+            {
+                histogram_[i] = std::make_pair(bin_positions_[i],
+                    count_ == 0 ?
+                        std::numeric_limits<float_type>::quiet_NaN() :
+                        samples_in_bin_[i] / static_cast<float_type>(count_));
+            }
+            return util::iterator_range(histogram_);
+        }
+
+    private:
+        std::size_t num_bins_ = 0;
+        std::size_t count_ = 0;
+        std::vector<float_type> samples_in_bin_;
+        std::vector<float_type> bin_positions_;    // lower bounds of the bins
+        mutable histogram_type histogram_;
+    };
+
+    /// The bins of a histogram, see \a accumulator_set
+    HPX_CXX_EXPORT template <typename Sample>
+    [[nodiscard]] auto histogram(
+        accumulator_set<Sample, tag::histogram> const& accum)
+    {
+        return accum.result();
     }
-}    // namespace boost::accumulators
-
-namespace hpx::util {
-
-    namespace tag {
-
-        using boost::accumulators::tag::histogram;
-    }
-
-    using boost::accumulators::extract::histogram;
 }    // namespace hpx::util

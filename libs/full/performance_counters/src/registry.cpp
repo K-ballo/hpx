@@ -13,6 +13,7 @@
 #include <hpx/modules/statistics.hpp>
 #include <hpx/modules/util.hpp>
 
+#include <hpx/modules/statistics.hpp>
 #include <hpx/performance_counters/counters.hpp>
 #include <hpx/performance_counters/registry.hpp>
 #include <hpx/performance_counters/server/arithmetics_counter.hpp>
@@ -21,9 +22,6 @@
 #include <hpx/performance_counters/server/raw_counter.hpp>
 #include <hpx/performance_counters/server/raw_values_counter.hpp>
 #include <hpx/performance_counters/server/statistics_counter.hpp>
-
-#include <boost/accumulators/statistics/rolling_variance.hpp>
-#include <boost/accumulators/statistics_fwd.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -788,9 +786,9 @@ namespace hpx::performance_counters {
             // create base counter only if it does not exist yet
             if (p.countername_ == "average")
             {
-                using counter_t = hpx::components::component<
-                    hpx::performance_counters::server::statistics_counter<
-                        boost::accumulators::tag::mean>>;
+                using counter_t =
+                    hpx::components::component<hpx::performance_counters::
+                            server::statistics_counter<hpx::util::tag::mean>>;
 
                 if (parameters.size() > 1)
                     reset_base_counter = parameters[1] != 0;
@@ -803,7 +801,7 @@ namespace hpx::performance_counters {
             {
                 using counter_t = hpx::components::component<
                     hpx::performance_counters::server::statistics_counter<
-                        boost::accumulators::tag::variance>>;
+                        hpx::util::tag::variance>>;
 
                 if (parameters.size() > 1)
                     reset_base_counter = parameters[1] != 0;
@@ -816,7 +814,7 @@ namespace hpx::performance_counters {
             {
                 using counter_t = hpx::components::component<
                     hpx::performance_counters::server::statistics_counter<
-                        boost::accumulators::tag::rolling_mean>>;
+                        hpx::util::tag::rolling_mean>>;
 
                 std::size_t window_size = 10;    // default rolling window size
                 if (parameters.size() > 1)
@@ -833,7 +831,7 @@ namespace hpx::performance_counters {
             {
                 using counter_t = hpx::components::component<
                     hpx::performance_counters::server::statistics_counter<
-                        boost::accumulators::tag::rolling_variance>>;
+                        hpx::util::tag::rolling_variance>>;
 
                 std::size_t window_size = 10;    // default rolling window size
                 if (parameters.size() > 1)
@@ -848,9 +846,9 @@ namespace hpx::performance_counters {
             }
             else if (p.countername_ == "median")
             {
-                using counter_t = hpx::components::component<
-                    hpx::performance_counters::server::statistics_counter<
-                        boost::accumulators::tag::median>>;
+                using counter_t =
+                    hpx::components::component<hpx::performance_counters::
+                            server::statistics_counter<hpx::util::tag::median>>;
 
                 if (parameters.size() > 1)
                     reset_base_counter = parameters[1] != 0;
@@ -861,9 +859,9 @@ namespace hpx::performance_counters {
             }
             else if (p.countername_ == "max")
             {
-                using counter_t = hpx::components::component<
-                    hpx::performance_counters::server::statistics_counter<
-                        boost::accumulators::tag::max>>;
+                using counter_t =
+                    hpx::components::component<hpx::performance_counters::
+                            server::statistics_counter<hpx::util::tag::max>>;
 
                 if (parameters.size() > 1)
                     reset_base_counter = parameters[1] != 0;
@@ -874,9 +872,9 @@ namespace hpx::performance_counters {
             }
             else if (p.countername_ == "min")
             {
-                using counter_t = hpx::components::component<
-                    hpx::performance_counters::server::statistics_counter<
-                        boost::accumulators::tag::min>>;
+                using counter_t =
+                    hpx::components::component<hpx::performance_counters::
+                            server::statistics_counter<hpx::util::tag::min>>;
 
                 if (parameters.size() > 1)
                     reset_base_counter = parameters[1] != 0;
@@ -1126,10 +1124,9 @@ namespace hpx::performance_counters {
             // create base counter only if it does not exist yet
             if (p.countername_ == "mean")
             {
-                using counter_t =
-                    hpx::components::component<hpx::performance_counters::
-                            server::arithmetics_counter_extended<
-                                boost::accumulators::tag::mean>>;
+                using counter_t = hpx::components::component<
+                    hpx::performance_counters::server::
+                        arithmetics_counter_extended<hpx::util::tag::mean>>;
                 gid = components::server::construct<counter_t>(
                     complemented_info, base_counter_names);
             }
@@ -1137,7 +1134,7 @@ namespace hpx::performance_counters {
             {
                 using counter_t = hpx::components::component<
                     performance_counters::server::arithmetics_counter_extended<
-                        boost::accumulators::tag::variance>>;
+                        hpx::util::tag::variance>>;
                 gid = components::server::construct<counter_t>(
                     complemented_info, base_counter_names);
             }
@@ -1145,23 +1142,23 @@ namespace hpx::performance_counters {
             {
                 using counter_t = hpx::components::component<
                     performance_counters::server::arithmetics_counter_extended<
-                        boost::accumulators::tag::median>>;
+                        hpx::util::tag::median>>;
                 gid = components::server::construct<counter_t>(
                     complemented_info, base_counter_names);
             }
             else if (p.countername_ == "min")
             {
-                using counter_t = hpx::components::component<
-                    performance_counters::server::arithmetics_counter_extended<
-                        boost::accumulators::tag::min>>;
+                using counter_t =
+                    hpx::components::component<performance_counters::server::
+                            arithmetics_counter_extended<hpx::util::tag::min>>;
                 gid = components::server::construct<counter_t>(
                     complemented_info, base_counter_names);
             }
             else if (p.countername_ == "max")
             {
-                using counter_t = hpx::components::component<
-                    performance_counters::server::arithmetics_counter_extended<
-                        boost::accumulators::tag::max>>;
+                using counter_t =
+                    hpx::components::component<performance_counters::server::
+                            arithmetics_counter_extended<hpx::util::tag::max>>;
                 gid = components::server::construct<counter_t>(
                     complemented_info, base_counter_names);
             }
@@ -1169,7 +1166,7 @@ namespace hpx::performance_counters {
             {
                 using counter_t = hpx::components::component<
                     performance_counters::server::arithmetics_counter_extended<
-                        boost::accumulators::tag::count>>;
+                        hpx::util::tag::count>>;
                 gid = components::server::construct<counter_t>(
                     complemented_info, base_counter_names);
             }
