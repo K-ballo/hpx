@@ -8,12 +8,6 @@
 
 #if defined(HPX_HAVE_NETWORKING) && defined(HPX_HAVE_PARCEL_COALESCING)
 
-// MSVC generates a strange error in boost::accumulators if this is compiled
-// with modules enables
-#undef HPX_HAVE_CXX_MODULES
-
-#include <boost/accumulators/accumulators.hpp>
-
 #include <hpx/assert.hpp>
 #include <hpx/modules/errors.hpp>
 #include <hpx/modules/format.hpp>
@@ -114,13 +108,12 @@ namespace hpx::plugins::parcel {
 
             void add_value(std::int64_t value) override
             {
-                acc_(value);
+                acc_(static_cast<double>(value));
             }
 
             // collects percentiles
             using histogram_collector_type =
-                boost::accumulators::accumulator_set<double,
-                    boost::accumulators::features<hpx::util::tag::histogram>>;
+                hpx::util::accumulator_set<double, hpx::util::tag::histogram>;
             histogram_collector_type acc_;
         };
     }}    // namespace detail
