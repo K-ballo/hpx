@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <iostream>
 #include <string>
+#include <variant>
 #include <vector>
 
 // The affinity masks this test is verifying the results against are specific
@@ -991,11 +992,11 @@ namespace test {
 
         int i = 0;
 
-        HPX_TEST_EQ(mappings.which(), 1);
-        if (mappings.which() == 1)
+        HPX_TEST_EQ(mappings.index(), 1u);
+        if (mappings.index() == 1)
         {
             hpx::threads::detail::mappings_spec_type mappings_specs(
-                boost::get<hpx::threads::detail::mappings_spec_type>(mappings));
+                std::get<hpx::threads::detail::mappings_spec_type>(mappings));
 
             for (hpx::threads::detail::full_mapping_type const& m :
                 mappings_specs)
@@ -1093,6 +1094,16 @@ namespace test {
         "numanode:0",
         "core:0",
         "pu:0",
+        // malformed
+        "",
+        "thread:0=core:0,",
+        "thread:0=core:0-",
+        "thread:0=core:0+-1",
+        "thread:0=core:4294967296",
+        "thread:0=core:0;",
+        "thread:0 =core:0",
+        "threads:0=core:0",
+        "compacts",
         nullptr
     };
     // clang-format on
@@ -1139,7 +1150,7 @@ namespace test {
             HPX_TEST(!ec);
 
             auto const& m =
-                boost::get<hpx::threads::detail::mappings_spec_type>(mappings);
+                std::get<hpx::threads::detail::mappings_spec_type>(mappings);
             bounds_type const bounds = hpx::threads::detail::extract_bounds(
                 m.at(0).second.at(1), 8, ec);
             HPX_TEST_MSG(!ec, l.option);
@@ -1155,7 +1166,7 @@ namespace test {
             if (!ec)
             {
                 auto const& m =
-                    boost::get<hpx::threads::detail::mappings_spec_type>(
+                    std::get<hpx::threads::detail::mappings_spec_type>(
                         mappings);
                 hpx::threads::detail::extract_bounds(
                     m.at(0).second.at(1), 8, ec);
