@@ -51,18 +51,12 @@ namespace {
 
             for (std::size_t i = begin; i <= end; ++i)
             {
+                std::string const number = std::to_string(i);
                 std::string s(prefix);
-                std::size_t dec = 10;
-                // pad with zeros
-                for (std::size_t j = 0; j < range[0].length() - 1; ++j)
-                {
-                    if (i < dec)
-                    {
-                        s += "0";
-                    }
-                    dec *= 10;
-                }
-                s += std::to_string(i);
+                // pad with zeros to the width of the start of the range
+                if (number.size() < range[0].size())
+                    s.append(range[0].size() - number.size(), '0');
+                s += number;
                 names.push_back(HPX_MOVE(s));
             }
         }
