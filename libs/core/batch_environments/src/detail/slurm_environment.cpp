@@ -12,18 +12,12 @@
 
 #include <hpx/batch_environments/detail/slurm_environment.hpp>
 
-#include <boost/fusion/include/vector.hpp>
-#include <boost/optional.hpp>
-#include <boost/spirit/home/x3/char.hpp>
-#include <boost/spirit/home/x3/core.hpp>
-#include <boost/spirit/home/x3/nonterminal.hpp>
-#include <boost/spirit/home/x3/numeric.hpp>
-#include <boost/spirit/home/x3/operator.hpp>
-#include <boost/spirit/home/x3/string.hpp>
-
+#include <cctype>
 #include <cstddef>
+#include <cstdlib>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -31,118 +25,165 @@ namespace {
 
     using range_type = std::vector<std::string>;
 
-    using ranges_type = std::vector<range_type>;
-
-    using nodename_type =
-        boost::fusion::vector<std::string, boost::optional<ranges_type>>;
-
-    void construct_nodelist(
-        std::vector<std::string>& nodes, std::vector<nodename_type> const& p)
+    // replace each of the hosts by the names that this part of the host name
+    // expands to, appended to that host
+    void append_names(std::vector<std::string>& hosts,
+        std::string const& prefix, std::vector<range_type> const& ranges)
     {
-        std::vector<std::string> tmp_nodes;
-
-        for (nodename_type const& value : p)
+        std::vector<std::string> names;
+        if (ranges.empty())
         {
-            std::string const& prefix = boost::fusion::at_c<0>(value);
-            boost::optional<ranges_type> const& ranges =
-                boost::fusion::at_c<1>(value);
+            names.push_back(prefix);
+        }
 
-            // the names this part of the host name expands to
-            std::vector<std::string> names;
-            if (ranges)
+        for (range_type const& range : ranges)
+        {
+            if (range.size() == 1)
             {
-                for (range_type const& range : *ranges)
-                {
-                    if (range.size() == 1)
-                    {
-                        names.push_back(prefix + range[0]);
-                        continue;
-                    }
-
-                    std::size_t begin =
-                        hpx::util::from_string<std::size_t>(range[0]);
-                    std::size_t end =
-                        hpx::util::from_string<std::size_t>(range[1]);
-                    if (begin > end)
-                        std::swap(begin, end);
-
-                    for (std::size_t i = begin; i <= end; ++i)
-                    {
-                        std::string s(prefix);
-                        std::size_t dec = 10;
-                        // pad with zeros
-                        for (std::size_t j = 0; j < range[0].length() - 1; ++j)
-                        {
-                            if (i < dec)
-                            {
-                                s += "0";
-                            }
-                            dec *= 10;
-                        }
-                        s += std::to_string(i);
-                        names.push_back(HPX_MOVE(s));
-                    }
-                }
-            }
-            else
-            {
-                names.push_back(prefix);
-            }
-
-            if (tmp_nodes.empty())
-            {
-                tmp_nodes = HPX_MOVE(names);
+                names.push_back(prefix + range[0]);
                 continue;
             }
 
-            // append each of the names to each of the nodes found so far
-            std::vector<std::string> nodes_so_far;
-            std::swap(nodes_so_far, tmp_nodes);
-            for (std::string const& node : nodes_so_far)
+            std::size_t begin = hpx::util::from_string<std::size_t>(range[0]);
+            std::size_t end = hpx::util::from_string<std::size_t>(range[1]);
+            if (begin > end)
+                std::swap(begin, end);
+
+            for (std::size_t i = begin; i <= end; ++i)
             {
-                for (std::string const& name : names)
-                {
-                    tmp_nodes.push_back(node + name);
-                }
+                std::string const number = std::to_string(i);
+                std::string s(prefix);
+                // pad with zeros to the width of the start of the range
+                if (number.size() < range[0].size())
+                    s.append(range[0].size() - number.size(), '0');
+                s += number;
+                names.push_back(HPX_MOVE(s));
             }
         }
-        nodes.insert(nodes.end(), tmp_nodes.begin(), tmp_nodes.end());
+
+        std::vector<std::string> hosts_so_far;
+        std::swap(hosts_so_far, hosts);
+        for (std::string const& host : hosts_so_far)
+        {
+            for (std::string const& name : names)
+            {
+                hosts.push_back(host + name);
+            }
+        }
     }
 
-    namespace x3 = boost::spirit::x3;
+    //    nodelist:   hostlist (',' hostlist)*
+    //    hostlist:   nodename+
+    //    nodename:   prefix ranges?
+    //    ranges:     '[' range (',' range)* ']'
+    //    range:      range-str ('-' range-str)*
+    //    prefix:     printable characters except '[' and ','
+    //    range-str:  printable characters except ']', ',' and '-'
+    //
+    // All parse functions consume the matched part of the input.
 
-    x3::rule<class prefix, std::string> prefix = "prefix";
-    x3::rule<class range_str, std::string> range_str = "range_str";
-    x3::rule<class range, range_type> range = "range";
-    x3::rule<class ranges, ranges_type> ranges = "ranges";
-    x3::rule<class ranges, nodename_type> nodename = "nodename";
-    x3::rule<class hostlist, std::vector<std::string>> hostlist = "hostlist";
-    x3::rule<class nodelist, std::vector<std::string>> nodelist = "nodelist";
+    bool parse_char(std::string_view& input, char c)
+    {
+        if (!input.starts_with(c))
+            return false;
 
-    // grammar definition
-    auto const prefix_def = +(x3::print - (x3::char_("[") | x3::char_(",")));
+        input.remove_prefix(1);
+        return true;
+    }
 
-    auto const range_str_def =
-        +(x3::print - (x3::char_("]") | x3::char_(",") | x3::char_("-")));
+    // one or more printable characters that are not listed in excluded
+    bool parse_token(
+        std::string_view& input, std::string_view excluded, std::string& token)
+    {
+        std::size_t n = 0;
+        while (n != input.size() &&
+            std::isprint(static_cast<unsigned char>(input[n])) &&
+            excluded.find(input[n]) == std::string_view::npos)
+        {
+            ++n;
+        }
 
-    auto const range_def = range_str % '-';
+        if (n == 0)
+            return false;
 
-    auto const ranges_def = x3::lit("[") >> (range % ',') >> x3::lit("]");
+        token.assign(input.substr(0, n));
+        input.remove_prefix(n);
+        return true;
+    }
 
-    auto const nodename_def = prefix >> -ranges;
+    bool parse_range(std::string_view& input, range_type& range)
+    {
+        std::string token;
+        if (!parse_token(input, "],-", token))
+            return false;
+        range.push_back(token);
 
-    auto const bind_construct_nodelist = [](auto& ctx) {
-        auto& nodes = x3::_val(ctx);
-        auto const& nodenames = x3::_attr(ctx);
-        construct_nodelist(nodes, nodenames);
-    };
-    auto const hostlist_def = (+nodename)[bind_construct_nodelist];
+        for (auto rest = input;
+            parse_char(rest, '-') && parse_token(rest, "],-", token);
+            input = rest)
+        {
+            range.push_back(token);
+        }
+        return true;
+    }
 
-    auto const nodelist_def = hostlist % ',';
+    // Returns no ranges and leaves the input untouched if it doesn't start
+    // with a complete list.
+    std::vector<range_type> parse_ranges(std::string_view& input)
+    {
+        auto rest = input;
+        std::vector<range_type> result;
+        range_type range;
+        if (!parse_char(rest, '[') || !parse_range(rest, range))
+            return {};
+        result.push_back(range);
 
-    BOOST_SPIRIT_DEFINE(
-        prefix, range_str, range, ranges, nodename, hostlist, nodelist)
+        for (auto next = rest; parse_char(next, ','); rest = next)
+        {
+            range.clear();
+            if (!parse_range(next, range))
+                break;
+            result.push_back(range);
+        }
 
+        if (!parse_char(rest, ']'))
+            return {};
+
+        input = rest;
+        return result;
+    }
+
+    // append the expanded node names of one hostlist
+    bool parse_hostlist(
+        std::string_view& input, std::vector<std::string>& nodes)
+    {
+        std::vector<std::string> hosts{std::string()};
+        std::string prefix;
+        bool found = false;
+        while (parse_token(input, "[,", prefix))
+        {
+            append_names(hosts, prefix, parse_ranges(input));
+            found = true;
+        }
+
+        if (found)
+            nodes.insert(nodes.end(), hosts.begin(), hosts.end());
+        return found;
+    }
+
+    // Returns whether all of the input was parsed. The names of the leading
+    // valid hostlists are appended to nodes in either case.
+    bool parse_nodelist(std::string_view input, std::vector<std::string>& nodes)
+    {
+        if (!parse_hostlist(input, nodes))
+            return false;
+
+        for (auto rest = input;
+            parse_char(rest, ',') && parse_hostlist(rest, nodes); input = rest)
+        {
+        }
+        return input.empty();
+    }
 }    // namespace
 
 namespace hpx::util::batch_environments::detail {
@@ -265,11 +306,7 @@ namespace hpx::util::batch_environments::detail {
                           << slurm_nodelist_env << std::endl;
             }
 
-            std::string nodelist_str(slurm_nodelist_env);
-            std::string::iterator begin = nodelist_str.begin();
-            std::string::iterator end = nodelist_str.end();
-
-            if (!x3::parse(begin, end, nodelist, nodes) || begin != end)
+            if (!parse_nodelist(slurm_nodelist_env, nodes))
             {
                 if (debug)
                 {
