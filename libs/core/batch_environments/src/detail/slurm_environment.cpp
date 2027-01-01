@@ -16,7 +16,6 @@
 #include <cstddef>
 #include <cstdlib>
 #include <iostream>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,79 +25,57 @@ namespace {
 
     using range_type = std::vector<std::string>;
 
-    using ranges_type = std::vector<range_type>;
-
-    using nodename_type = std::pair<std::string, std::optional<ranges_type>>;
-
-    void construct_nodelist(
-        std::vector<std::string>& nodes, std::vector<nodename_type> const& p)
+    // replace each of the hosts by the names that this part of the host name
+    // expands to, appended to that host
+    void append_names(std::vector<std::string>& hosts,
+        std::string const& prefix, std::vector<range_type> const& ranges)
     {
-        std::vector<std::string> tmp_nodes;
-
-        for (nodename_type const& value : p)
+        std::vector<std::string> names;
+        if (ranges.empty())
         {
-            auto const& [prefix, ranges] = value;
+            names.push_back(prefix);
+        }
 
-            // the names this part of the host name expands to
-            std::vector<std::string> names;
-            if (ranges)
+        for (range_type const& range : ranges)
+        {
+            if (range.size() == 1)
             {
-                for (range_type const& range : *ranges)
-                {
-                    if (range.size() == 1)
-                    {
-                        names.push_back(prefix + range[0]);
-                        continue;
-                    }
-
-                    std::size_t begin =
-                        hpx::util::from_string<std::size_t>(range[0]);
-                    std::size_t end =
-                        hpx::util::from_string<std::size_t>(range[1]);
-                    if (begin > end)
-                        std::swap(begin, end);
-
-                    for (std::size_t i = begin; i <= end; ++i)
-                    {
-                        std::string s(prefix);
-                        std::size_t dec = 10;
-                        // pad with zeros
-                        for (std::size_t j = 0; j < range[0].length() - 1; ++j)
-                        {
-                            if (i < dec)
-                            {
-                                s += "0";
-                            }
-                            dec *= 10;
-                        }
-                        s += std::to_string(i);
-                        names.push_back(HPX_MOVE(s));
-                    }
-                }
-            }
-            else
-            {
-                names.push_back(prefix);
-            }
-
-            if (tmp_nodes.empty())
-            {
-                tmp_nodes = HPX_MOVE(names);
+                names.push_back(prefix + range[0]);
                 continue;
             }
 
-            // append each of the names to each of the nodes found so far
-            std::vector<std::string> nodes_so_far;
-            std::swap(nodes_so_far, tmp_nodes);
-            for (std::string const& node : nodes_so_far)
+            std::size_t begin = hpx::util::from_string<std::size_t>(range[0]);
+            std::size_t end = hpx::util::from_string<std::size_t>(range[1]);
+            if (begin > end)
+                std::swap(begin, end);
+
+            for (std::size_t i = begin; i <= end; ++i)
             {
-                for (std::string const& name : names)
+                std::string s(prefix);
+                std::size_t dec = 10;
+                // pad with zeros
+                for (std::size_t j = 0; j < range[0].length() - 1; ++j)
                 {
-                    tmp_nodes.push_back(node + name);
+                    if (i < dec)
+                    {
+                        s += "0";
+                    }
+                    dec *= 10;
                 }
+                s += std::to_string(i);
+                names.push_back(HPX_MOVE(s));
             }
         }
-        nodes.insert(nodes.end(), tmp_nodes.begin(), tmp_nodes.end());
+
+        std::vector<std::string> hosts_so_far;
+        std::swap(hosts_so_far, hosts);
+        for (std::string const& host : hosts_so_far)
+        {
+            for (std::string const& name : names)
+            {
+                hosts.push_back(host + name);
+            }
+        }
     }
 
     //    nodelist:   hostlist (',' hostlist)*
@@ -156,14 +133,15 @@ namespace {
         return true;
     }
 
-    // the input is left untouched if it doesn't start with a complete list
-    std::optional<ranges_type> parse_ranges(std::string_view& input)
+    // Returns no ranges and leaves the input untouched if it doesn't start
+    // with a complete list.
+    std::vector<range_type> parse_ranges(std::string_view& input)
     {
         auto rest = input;
-        ranges_type result;
+        std::vector<range_type> result;
         range_type range;
         if (!parse_char(rest, '[') || !parse_range(rest, range))
-            return std::nullopt;
+            return {};
         result.push_back(range);
 
         for (auto next = rest; parse_char(next, ','); rest = next)
@@ -175,7 +153,7 @@ namespace {
         }
 
         if (!parse_char(rest, ']'))
-            return std::nullopt;
+            return {};
 
         input = rest;
         return result;
@@ -185,19 +163,18 @@ namespace {
     bool parse_hostlist(
         std::string_view& input, std::vector<std::string>& nodes)
     {
-        std::vector<nodename_type> nodenames;
+        std::vector<std::string> hosts{std::string()};
         std::string prefix;
+        bool found = false;
         while (parse_token(input, "[,", prefix))
         {
-            auto ranges = parse_ranges(input);
-            nodenames.emplace_back(prefix, HPX_MOVE(ranges));
+            append_names(hosts, prefix, parse_ranges(input));
+            found = true;
         }
 
-        if (nodenames.empty())
-            return false;
-
-        construct_nodelist(nodes, nodenames);
-        return true;
+        if (found)
+            nodes.insert(nodes.end(), hosts.begin(), hosts.end());
+        return found;
     }
 
     // Returns whether all of the input was parsed. The names of the leading
